@@ -1,0 +1,4 @@
+build/
+TarkastusSite.xcodeproj/
+TarkastusSite/Assets.xcassets/
+.DS_Store

@@ -1,0 +1,25 @@
+name: Site iOS checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_labels.py
+      - run: |
+          swiftc TarkastusSite/Models/SiteArchive.swift tests/SiteTests.swift -o "$RUNNER_TEMP/site-tests"
+          "$RUNNER_TEMP/site-tests"
+      - run: brew install xcodegen
+      - run: bash scripts/import_brand.sh
+      - run: xcodegen generate
+      - run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
