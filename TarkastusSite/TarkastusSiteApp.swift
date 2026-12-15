@@ -86,6 +86,9 @@ struct SiteHome: View {
                 ForEach(store.archive.events(on: SiteDate.key(Date()))) { event in
                     HStack { Text(event.time).monospacedDigit(); Text(event.title) }
                 }
+                ForEach(store.archive.plan?.deadlines(SiteDate.key(Date())) ?? []) { task in
+                    Label(task.title, systemImage: "checklist").font(.callout)
+                }
                 SiteMonthCalendar()
             }
             Section(t(273)) {
@@ -101,6 +104,7 @@ struct SiteHome: View {
                 NavigationLink { SiteProjectsView() } label: { Label(t(2), systemImage: "building.2") }
                 NavigationLink { SiteDiaryList() } label: { Label(t(3), systemImage: "book.closed") }
                 NavigationLink { SiteTimeView() } label: { Label(t(43), systemImage: "clock") }
+                NavigationLink { SitePlanningView() } label: { Label(t(63), systemImage: "checklist") }
             }
         }
         .navigationTitle(t(271))

@@ -45,6 +45,20 @@ import Foundation
         var overlapping = book.shifts[0]; overlapping.id = UUID()
         book.shifts.append(overlapping)
         do { try book.validate(projects: [project.id]); fatalError("Overlap accepted") } catch {}
-        print("Site archive, dates, workers and timer persistence tests passed")
+        var planning = SitePlan()
+        var building = SiteArea(projectID: project.id); building.name = "A"
+        var entrance = SiteArea(projectID: project.id, parentID: building.id, kind: .entrance); entrance.name = "1"
+        planning.areas = [building, entrance]
+        var first = SiteTask(projectID: project.id); first.title = "First"; first.areaID = entrance.id
+        var next = SiteTask(projectID: project.id); next.title = "Next"; next.predecessorIDs = [first.id]
+        planning.tasks = [first, next]
+        try planning.validate(projects: [project.id], workers: [worker.id])
+        precondition(planning.path(entrance.id) == "A / 1")
+        precondition(planning.conflict(next))
+        do { try planning.removeArea(building.id); fatalError("Parent deleted") } catch {}
+        do { try planning.removeTask(first.id); fatalError("Predecessor deleted") } catch {}
+        first.predecessorIDs = [next.id]; planning.tasks[0] = first
+        do { try planning.validate(projects: [project.id], workers: [worker.id]); fatalError("Cycle accepted") } catch {}
+        print("Site archive, timers, hierarchy and task dependency tests passed")
     }
 }

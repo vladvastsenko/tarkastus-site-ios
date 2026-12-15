@@ -35,7 +35,7 @@ struct SiteMonthCalendar: View {
                         Button { selected = day } label: {
                             VStack(spacing: 2) {
                                 Text(String(calendar.component(.day, from: day))).font(.callout)
-                                Circle().fill(store.archive.events(on: key).isEmpty ? Color.clear : .green).frame(width: 4, height: 4)
+                                Circle().fill(store.archive.events(on: key).isEmpty && (store.archive.plan?.deadlines(key).isEmpty ?? true) ? Color.clear : .green).frame(width: 4, height: 4)
                             }.frame(maxWidth: .infinity, minHeight: 34)
                                 .background(calendar.isDate(day, inSameDayAs: selected) ? Color.green.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
                         }.buttonStyle(.borderless)
@@ -46,6 +46,9 @@ struct SiteMonthCalendar: View {
                 Text(selected.formatted(.dateTime.day().month().locale(Locale(identifier: language)))).font(.headline)
                 Spacer()
                 Button { editing = SiteEvent(date: SiteDate.key(selected)) } label: { Image(systemName: "plus.circle.fill").font(.title2) }.buttonStyle(.borderless).disabled(!store.available)
+            }
+            ForEach(store.archive.plan?.deadlines(SiteDate.key(selected)) ?? []) { task in
+                Label(task.title, systemImage: "checklist").font(.caption)
             }
             ForEach(store.archive.events(on: SiteDate.key(selected))) { event in
                 Button { editing = event } label: {
