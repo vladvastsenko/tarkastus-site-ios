@@ -129,6 +129,13 @@ import Foundation
         precondition(run.valid && run.items == ["Door","Floor"] && run.checks == [true,false])
         quality.templates = [checklistTemplate]; quality.checklists = [run]
         try quality.validate(projects: [project.id])
-        print("Site models, safety, handover lock and checklist snapshot tests passed")
+        let photoRoot = folder.appendingPathComponent("photos")
+        let photo = try SitePhotoStore.write(Data([1, 2, 3]), root: photoRoot)
+        precondition(SitePhoto.validList([photo]) && !SitePhoto.validList([photo, photo]))
+        let photoBytes = try SitePhotoStore.read(photo, root: photoRoot)
+        precondition(photoBytes == Data([1, 2, 3]))
+        try Data([3, 2, 1]).write(to: photoRoot.appendingPathComponent(photo.fileName))
+        do { _ = try SitePhotoStore.read(photo, root: photoRoot); fatalError("Changed photo accepted") } catch {}
+        print("Site quality, archive and photo integrity tests passed")
     }
 }

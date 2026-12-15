@@ -129,6 +129,8 @@ struct SiteSafetyRoundEditor: View {
                         TextField(t(179), text: $finding.dueDate).disabled(finding.immediateDanger)
                         TextField(t(181), text: $finding.closedDate)
                         TextField(t(182), text: $finding.closureNote, axis: .vertical)
+                        SitePhotoField(photos: $finding.beforePhotos, label: 187)
+                        SitePhotoField(photos: $finding.afterPhotos, label: 188)
                         Button(t(35), role: .destructive) { removeFinding = finding.id }
                     }
                 }
@@ -187,6 +189,7 @@ struct SiteDefectEditor: View {
                     TextField("Verified by", text: $defect.verifiedBy)
                     TextField(t(182), text: $defect.closureNote, axis: .vertical)
                 }
+                SitePhotoField(photos: $defect.photos)
                 if store.archive.safetyBook?.defects.contains(where: { $0.id == defect.id }) == true { Button(t(35), role: .destructive) { deleting = true } }
             }.navigationTitle(t(390))
                 .toolbar {

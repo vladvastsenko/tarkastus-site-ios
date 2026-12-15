@@ -223,6 +223,7 @@ struct SiteDiaryEditor: View {
                 TextField(t(29), text: $entry.interruptions, axis: .vertical)
                 TextField(t(30), text: $entry.safety, axis: .vertical)
                 TextField(t(21), text: $entry.notes, axis: .vertical)
+                Section(t(33)) { SitePhotoField(photos: $entry.photos) }
                 if store.archive.diary.contains(where: { $0.id == entry.id }) { Button(t(35), role: .destructive) { deleting = true } }
             }.navigationTitle(t(7))
             .toolbar {

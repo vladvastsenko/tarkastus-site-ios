@@ -81,6 +81,7 @@ struct SiteFinanceEntryEditor: View {
                 Text(entry.currency)
                 TextField("Net", text: $entry.net).keyboardType(.decimalPad)
                 TextField(t(101), text: $entry.vat).keyboardType(.decimalPad)
+                SitePhotoField(photos: $entry.receipts, label: 136)
                 if store.archive.finance?.entries.contains(where: { $0.id == entry.id }) == true {
                     Button(t(35), role: .destructive) { deleting = true }
                 }

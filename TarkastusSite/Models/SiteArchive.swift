@@ -48,6 +48,7 @@ struct SiteDiary: SiteRecord {
     var date = SiteDate.key(Date())
     var weather = ""
     var workerCount: Int? = nil
+    var photos: [SitePhoto]? = nil
     var responsible = ""
     var workPerformed = ""
     var deliveries = ""
@@ -118,7 +119,7 @@ struct SiteArchive: Codable, Equatable {
         guard version == 1, unique(clients), unique(projects), unique(diary), unique(events),
               clients.allSatisfy({ filled($0.name) }),
               projects.allSatisfy({ ids.contains($0.clientID) && filled($0.name) && $0.country.range(of: "^[A-Z]{2}$", options: .regularExpression) != nil }),
-              diary.allSatisfy({ projectIDs.contains($0.projectID) && SiteDate.valid($0.date) && ($0.workerCount.map { $0 >= 0 } ?? true) }),
+              diary.allSatisfy({ projectIDs.contains($0.projectID) && SiteDate.valid($0.date) && ($0.workerCount.map { $0 >= 0 } ?? true) && SitePhoto.validList($0.photos) }),
               events.count <= 1000, events.allSatisfy({ filled($0.title) && $0.title.count <= 200 && $0.notes.count <= 2000 && SiteDate.valid($0.date) && (0..<1440).contains($0.minute) && ($0.reminderMinutes.map { (0...43200).contains($0) } ?? true) }),
               activeProjectID.map({ projectIDs.contains($0) }) ?? true else { throw SiteDataError.invalid }
         try timeBook?.validate(projects: projectIDs)

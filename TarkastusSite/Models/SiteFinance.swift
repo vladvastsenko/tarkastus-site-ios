@@ -83,6 +83,7 @@ struct SiteFinanceEntry: SiteRecord {
     var category: SiteCostCategory = .material
     var date = SiteDate.key(Date())
     var description = ""
+    var receipts: [SitePhoto]? = nil
     var counterparty = ""
     var reference = ""
     var currency = "EUR"
@@ -90,7 +91,7 @@ struct SiteFinanceEntry: SiteRecord {
     var vat = ""
     var modifiedAt = Date()
     var valid: Bool {
-        guard SiteDate.valid(date), !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard SitePhoto.validList(receipts), SiteDate.valid(date), !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let n = SiteMoney.amount(net, currency: currency), n > 0,
               let v = SiteMoney.amount(vat, currency: currency), v <= n else { return false }
         return true

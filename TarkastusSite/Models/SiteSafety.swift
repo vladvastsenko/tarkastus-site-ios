@@ -27,12 +27,14 @@ struct SiteSafetyFinding: SiteRecord {
     var responsible = ""
     var dueDate = ""
     var immediateDanger = false
+    var beforePhotos: [SitePhoto]? = nil
+    var afterPhotos: [SitePhoto]? = nil
     var closedDate = ""
     var closureNote = ""
     var modifiedAt = Date()
     func valid(method: SiteSafetyMethod, roundDate: String) -> Bool {
         func filled(_ s: String) -> Bool { !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        return method.categories.contains(category) && [zone, description, action, responsible].allSatisfy(filled) &&
+        return SitePhoto.validList(beforePhotos) && SitePhoto.validList(afterPhotos) && method.categories.contains(category) && [zone, description, action, responsible].allSatisfy(filled) &&
             (dueDate.isEmpty || (SiteDate.valid(dueDate) && dueDate >= roundDate)) &&
             (!immediateDanger || dueDate == roundDate) &&
             (closedDate.isEmpty || (SiteDate.valid(closedDate) && closedDate >= roundDate)) &&
@@ -84,11 +86,12 @@ struct SiteDefect: SiteRecord {
     var action = ""
     var dueDate = ""
     var closedDate = ""
+    var photos: [SitePhoto]? = nil
     var verifiedBy = ""
     var closureNote = ""
     var modifiedAt = Date()
     var valid: Bool {
-        SiteDate.valid(date) && location.count <= 200 &&
+        SitePhoto.validList(photos) && SiteDate.valid(date) && location.count <= 200 &&
         !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         description.count <= 4000 && action.count <= 4000 &&
         (dueDate.isEmpty || (SiteDate.valid(dueDate) && dueDate >= date)) &&

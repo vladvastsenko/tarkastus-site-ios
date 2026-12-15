@@ -75,6 +75,8 @@ struct SiteCorrectionFields: View {
             TextField(t(215), text: $value.verifiedBy)
             TextField(t(182), text: $value.closureNote, axis: .vertical)
         }.disabled(closedLocked)
+        SitePhotoField(photos: $value.beforePhotos, label: 187, locked: locked || closedLocked)
+        SitePhotoField(photos: $value.afterPhotos, label: 188, locked: closedLocked)
     }
 }
 struct SiteHandoverEditor: View {

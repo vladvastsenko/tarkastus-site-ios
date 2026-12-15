@@ -14,12 +14,15 @@ struct SiteCorrection: SiteRecord {
     var action = ""
     var responsible = ""
     var dueDate = ""
+    var beforePhotos: [SitePhoto]? = nil
+    var afterPhotos: [SitePhoto]? = nil
     var closedDate = ""
     var verifiedBy = ""
     var closureNote = ""
     var modifiedAt = Date()
     func valid(from date: String) -> Bool {
-        guard [location, description, action, responsible].allSatisfy(filled),
+        guard SitePhoto.validList(beforePhotos), SitePhoto.validList(afterPhotos),
+              [location, description, action, responsible].allSatisfy(filled),
               optionalDay(dueDate, from: date), optionalDay(closedDate, from: date) else { return false }
         return closedDate.isEmpty ? !filled(verifiedBy) && !filled(closureNote) : filled(verifiedBy) && filled(closureNote)
     }
@@ -144,6 +147,7 @@ struct SiteQualityBook: Codable, Equatable {
                     var copy = after
                     copy.closedDate = before.closedDate; copy.verifiedBy = before.verifiedBy
                     copy.closureNote = before.closureNote; copy.modifiedAt = before.modifiedAt
+                    copy.afterPhotos = before.afterPhotos
                     guard before.closedDate.isEmpty, !after.closedDate.isEmpty, after.closedDate >= old.decisionDate, copy == before else { throw SiteDataError.invalid }
                 }
             } else if next.decision != .draft {
