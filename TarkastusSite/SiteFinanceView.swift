@@ -1,5 +1,7 @@
 import SwiftUI
 import Charts
+import Vision
+import UIKit
 
 struct SiteFinanceView: View {
     @EnvironmentObject private var store: SiteStore
@@ -68,6 +70,15 @@ struct SiteFinanceEntryEditor: View {
     @AppStorage("siteLanguage") private var language = "en"
     @State var entry: SiteFinanceEntry
     @State private var deleting = false
+    @State private var readingReceipt = false
+    @State private var receiptText: String?
+    @State private var receiptError: String?
+    @State private var showReceipt = false
+    private var scanTitle: String {
+        let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
+        let titles = ["Read receipt","Lue kuitti","Läs kvitto","Les kvittering","Læs kvittering","Loe kviitungit","Nolasīt čeku","Nuskaityti kvitą","Распознать чек","Lire le reçu","Leer recibo","Leggi ricevuta","Beleg lesen","Odczytaj paragon","Ler recibo","Načíst účtenku","Citește bonul","Nyugta beolvasása","Ανάγνωση απόδειξης","Načítať účtenku","Прочети касова бележка","Očitaj račun","Preberi račun","Розпізнати чек","Lesa kvittun"]
+        return titles[codes.firstIndex(of: language) ?? 0]
+    }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         NavigationStack {
@@ -82,10 +93,35 @@ struct SiteFinanceEntryEditor: View {
                 TextField("Net", text: $entry.net).keyboardType(.decimalPad)
                 TextField(t(101), text: $entry.vat).keyboardType(.decimalPad)
                 SitePhotoField(photos: $entry.receipts, label: 136)
+                if !(entry.receipts ?? []).isEmpty {
+                    ForEach(Array((entry.receipts ?? []).enumerated()), id: \.element.id) { index, photo in
+                        Button {
+                            readReceipt(photo)
+                        } label: {
+                            Label(scanTitle + " " + String(index + 1), systemImage: "text.viewfinder")
+                        }.disabled(readingReceipt)
+                    }
+                }
+                if readingReceipt { ProgressView() }
+                if let receiptError { Text(receiptError).font(.caption).foregroundStyle(.secondary) }
                 if store.archive.finance?.entries.contains(where: { $0.id == entry.id }) == true {
                     Button(t(35), role: .destructive) { deleting = true }
                 }
             }.navigationTitle(t(135))
+                .sheet(isPresented: $showReceipt) {
+                    NavigationStack {
+                        ScrollView {
+                            Text(receiptText ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
+                        }
+                        .navigationTitle(scanTitle)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button(t(15)) { showReceipt = false } }
+                            ToolbarItem(placement: .confirmationAction) {
+                                ShareLink(item: receiptText ?? "")
+                            }
+                        }
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -95,6 +131,28 @@ struct SiteFinanceEntryEditor: View {
                 .confirmationDialog(t(35) + "?", isPresented: $deleting) {
                     Button(t(35), role: .destructive) { if store.update({ $0.editFinance { $0.entries.removeAll { $0.id == entry.id } } }) { dismiss() } }
                 }
+        }
+    }
+    private func readReceipt(_ photo: SitePhoto) {
+        readingReceipt = true
+        receiptError = nil
+        receiptText = nil
+        Task {
+            defer { readingReceipt = false }
+            do {
+                let bytes = try SitePhotoStore.read(photo)
+                let result = try await Task.detached(priority: .userInitiated) {
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.usesLanguageCorrection = true
+                    if #available(iOS 16.0, *) { request.automaticallyDetectsLanguage = true }
+                    try VNImageRequestHandler(data: bytes, options: [:]).perform([request])
+                    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+                }.value
+                guard !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SiteDataError.invalid }
+                receiptText = result
+                showReceipt = true
+            } catch { receiptError = error.localizedDescription }
         }
     }
 }
