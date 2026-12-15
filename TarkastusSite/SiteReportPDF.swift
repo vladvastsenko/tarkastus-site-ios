@@ -187,7 +187,7 @@ struct SiteReportView: View {
             }.disabled(!store.available || pdfLanguage.isEmpty || currency.isEmpty)
         }.navigationTitle(t(37))
             .onAppear {
-                if pdfLanguage.isEmpty { photoCount=layout.photoCount; pdfLanguage=language }
+                if pdfLanguage.isEmpty { photoCount=layout.photoCount; pdfLanguage=SiteLabels.languages.contains(store.archive.profile.documentLanguage) ? store.archive.profile.documentLanguage : language }
                 if currency.isEmpty { currency=SiteMoney.currencies.contains(store.archive.profile.currency) ? store.archive.profile.currency : "EUR" }
             }
             .sheet(item:$preview) { value in SiteGeneratedPDFView(value:value,projectID:projectID) }
