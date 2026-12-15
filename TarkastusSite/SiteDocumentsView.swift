@@ -67,9 +67,11 @@ struct SitePDFCanvas: UIViewRepresentable {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
+        view.maxScaleFactor = 8
         view.document = document
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
         tap.delegate = context.coordinator
+        tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
         return view
     }
@@ -77,14 +79,13 @@ struct SitePDFCanvas: UIViewRepresentable {
         let c = context.coordinator
         c.onMark = onMark; c.marking = marking
         if view.document !== document {
-            c.annotations.removeAll()
+            c.removeAnnotations()
             c.lastMarks = nil
             view.document = document
             view.autoScales = true
         }
         guard c.lastMarks != marks else { return }
-        for (page, annotation) in c.annotations { page.removeAnnotation(annotation) }
-        c.annotations = []
+        c.removeAnnotations()
         for mark in marks {
             if let page = document.page(at: mark.page) {
                 let annotation = SitePDF.annotation(mark, on: page)
@@ -95,11 +96,20 @@ struct SitePDFCanvas: UIViewRepresentable {
         c.lastMarks = marks
         view.setNeedsDisplay()
     }
+    static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
+        coordinator.removeAnnotations()
+        coordinator.onMark = nil
+        view.document = nil
+    }
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var marking = false
         var onMark: ((Int, Double, Double) -> Void)?
         var annotations: [(PDFPage, PDFAnnotation)] = []
         var lastMarks: [SitePlanMark]?
+        func removeAnnotations() {
+            for (page, annotation) in annotations { page.removeAnnotation(annotation) }
+            annotations.removeAll()
+        }
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { marking }
         @objc func tap(_ gesture: UITapGestureRecognizer) {
             guard marking, let view = gesture.view as? PDFView, let doc = view.document,
