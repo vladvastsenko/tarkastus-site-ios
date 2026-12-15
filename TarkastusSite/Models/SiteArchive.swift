@@ -126,6 +126,7 @@ struct SiteArchive: Codable, Equatable {
               activeProjectID.map({ projectIDs.contains($0) }) ?? true else { throw SiteDataError.invalid }
         guard profile.pdfLayout?.valid ?? true else { throw SiteDataError.invalid }
         try timeBook?.validate(projects: projectIDs)
+        try timeBook?.validateLinks(plan: plan)
         try plan?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)))
         try finance?.validate(projects: projectIDs)
         try procurement?.validate(projects: projectIDs)

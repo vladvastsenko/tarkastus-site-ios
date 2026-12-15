@@ -18,6 +18,8 @@ struct SiteShift: SiteRecord {
     var id = UUID()
     var workerID: UUID
     var projectID: UUID
+    var areaID: UUID? = nil
+    var taskID: UUID? = nil
     var start: Date
     var end: Date
     var breakSeconds: TimeInterval = 0
@@ -43,6 +45,8 @@ struct SiteTimer: Codable, Equatable, Identifiable {
     var id = UUID()
     let workerID: UUID
     let projectID: UUID
+    var areaID: UUID? = nil
+    var taskID: UUID? = nil
     let start: Date
     var anchor: Date
     var uptime: TimeInterval
@@ -51,7 +55,8 @@ struct SiteTimer: Codable, Equatable, Identifiable {
     var paused = false
     let hourlyRate: String
     let currency: String
-    init(worker: SiteWorker, projectID: UUID, clock: SiteClock) {
+    init(worker: SiteWorker, projectID: UUID, clock: SiteClock, areaID: UUID? = nil, taskID: UUID? = nil) {
+        self.areaID = areaID; self.taskID = taskID
         workerID = worker.id; self.projectID = projectID; start = clock.wall
         anchor = clock.wall; uptime = clock.uptime; hourlyRate = worker.hourlyRate; currency = worker.currency
     }
@@ -78,13 +83,13 @@ struct SiteTimer: Codable, Equatable, Identifiable {
     func completed(_ clock: SiteClock) throws -> SiteShift {
         let d = try duration(clock)
         guard d.total > 0 else { throw SiteDataError.invalid }
-        return SiteShift(id: id, workerID: workerID, projectID: projectID, start: start,
+        return SiteShift(id: id, workerID: workerID, projectID: projectID, areaID: areaID, taskID: taskID, start: start,
                          end: start.addingTimeInterval(d.total), breakSeconds: d.breaks,
                          hourlyRate: hourlyRate, currency: currency, autoStopped: d.total >= Self.maximum)
     }
 }
 struct SiteTimeBook: Codable, Equatable {
-    static let currencies = ["EUR","USD","GBP","SEK","NOK","DKK","PLN","CHF","RUB"]
+    static let currencies = SiteMoney.currencies
     var workers: [SiteWorker] = []
     var shifts: [SiteShift] = []
     var timers: [SiteTimer] = []
@@ -120,11 +125,11 @@ struct SiteTimeBook: Codable, Equatable {
             guard !shifts.contains(where: { $0.workerID == timer.workerID && $0.end > timer.start }) else { throw SiteDataError.invalid }
         }
     }
-    mutating func start(_ ids: Set<UUID>, project: UUID, clock: SiteClock) throws {
+    mutating func start(_ ids: Set<UUID>, project: UUID, clock: SiteClock, areaID: UUID? = nil, taskID: UUID? = nil) throws {
         guard !ids.isEmpty else { throw SiteDataError.invalid }
         try reconcile(clock)
         guard ids.allSatisfy({ id in workers.contains(where: { $0.id == id }) && !timers.contains(where: { $0.workerID == id }) && !shifts.contains(where: { $0.workerID == id && $0.end > clock.wall }) }) else { throw SiteDataError.invalid }
-        timers += workers.filter { ids.contains($0.id) }.map { SiteTimer(worker: $0, projectID: project, clock: clock) }
+        timers += workers.filter { ids.contains($0.id) }.map { SiteTimer(worker: $0, projectID: project, clock: clock, areaID: areaID, taskID: taskID) }
     }
     mutating func pause(_ id: UUID, clock: SiteClock) throws {
         try reconcile(clock)
@@ -146,6 +151,22 @@ struct SiteTimeBook: Codable, Equatable {
     }
     func due(_ clock: SiteClock) -> Bool {
         timers.contains { ((try? $0.duration(clock).total) ?? 0) >= SiteTimer.maximum }
+    }
+    func validateLinks(plan: SitePlan?) throws {
+        func valid(_ project: UUID, _ area: UUID?, _ task: UUID?) -> Bool {
+            if let area, !(plan?.areas.contains { $0.id == area && $0.projectID == project } ?? false) { return false }
+            if let task {
+                guard let record = plan?.tasks.first(where: { $0.id == task && $0.projectID == project }) else { return false }
+                if let area, let taskArea = record.areaID, area != taskArea { return false }
+            }
+            return true
+        }
+        guard shifts.allSatisfy({ valid($0.projectID,$0.areaID,$0.taskID) }),
+              timers.allSatisfy({ valid($0.projectID,$0.areaID,$0.taskID) }) else { throw SiteDataError.invalid }
+    }
+    func workersOnSite(day: String, calendar: Calendar = SiteDate.localGregorian, clock: SiteClock = .now) -> Int {
+        let active = timers.filter { SiteDate.key($0.start,calendar:calendar) <= day && SiteDate.key(clock.wall,calendar:calendar) == day }.map(\.workerID)
+        return Set(active).count
     }
     mutating func removeWorker(_ id: UUID) throws {
         guard !shifts.contains(where: { $0.workerID == id }), !timers.contains(where: { $0.workerID == id }) else { throw SiteDataError.referenced }

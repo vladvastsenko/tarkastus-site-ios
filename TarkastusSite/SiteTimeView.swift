@@ -5,6 +5,8 @@ struct SiteTimeView: View {
     @AppStorage("siteLanguage") private var language = "en"
     @State private var project: UUID?
     @State private var selected: Set<UUID> = []
+    @State private var areaID: UUID?
+    @State private var taskID: UUID?
     @State private var editing: SiteWorker?
     @State private var editingShift: SiteShift?
     @State private var stopping: SiteTimer?
@@ -42,8 +44,9 @@ struct SiteTimeView: View {
                     Text("—").tag(UUID?.none)
                     ForEach(store.archive.projects) { Text($0.name).tag(Optional($0.id)) }
                 }
+                SiteShiftLinks(project: effectiveProject, areaID: $areaID, taskID: $taskID)
                 Button {
-                    if let id = effectiveProject, store.update({ try $0.editTime { try $0.start(selected, project: id, clock: .now) } }) { selected.removeAll() }
+                    if let id = effectiveProject, store.update({ try $0.editTime { try $0.start(selected, project: id, clock: .now, areaID: areaID, taskID: taskID) } }) { selected.removeAll() }
                 } label: { Label("Start selected workers", systemImage: "play.fill") }
                     .disabled(selected.isEmpty || effectiveProject == nil || !store.available)
             }
@@ -52,6 +55,8 @@ struct SiteTimeView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(name(timer.workerID)).font(.headline)
                         Text(site(timer.projectID)).font(.caption)
+                        if let area = timer.areaID { Text(store.archive.plan?.path(area) ?? "").font(.caption) }
+                        if let task = timer.taskID, let record = store.archive.plan?.tasks.first(where: { $0.id == task }) { Text(record.title).font(.caption) }
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
                             if let d = try? timer.duration(.now) {
                                 Text(SiteTimeBook.time(d.total - d.breaks)).font(.title2.monospacedDigit())
@@ -154,6 +159,7 @@ struct SiteShiftEditor: View {
             Form {
                 Picker(SiteLabels.text(44, language), selection: $shift.workerID) { ForEach(book.workers) { Text($0.name).tag($0.id) } }
                 Picker(SiteLabels.text(6, language), selection: $shift.projectID) { ForEach(store.archive.projects) { Text($0.name).tag($0.id) } }
+                SiteShiftLinks(project: shift.projectID, areaID: $shift.areaID, taskID: $shift.taskID)
                 DatePicker(SiteLabels.text(47, language), selection: $shift.start)
                 DatePicker(SiteLabels.text(48, language), selection: $shift.end)
                 Stepper(SiteLabels.text(49, language) + ": " + String(Int(shift.breakSeconds / 60)), value: Binding(get: { Int(shift.breakSeconds / 60) }, set: { shift.breakSeconds = Double($0 * 60) }), in: 0...1440)

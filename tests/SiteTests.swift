@@ -184,6 +184,14 @@ import Foundation
         do { _ = try SiteBackup.restore(backupBytes,current:snapshot,file:target);fatalError("Nonempty archive overwritten") }catch{}
         let broken=SiteBackup(state:decodedBackup.state,checksum:decodedBackup.checksum,language:"ru",attachments:[])
         do { _ = try SiteBackup.read(JSONEncoder().encode(broken));fatalError("Missing files accepted") }catch{}
-        print("Site models, Drive policy and private backup round-trip tests passed")
+        var linkedBook=SiteTimeBook()
+        linkedBook.workers=[worker]
+        try linkedBook.start([worker.id],project:project.id,clock:clock(0),areaID:building.id)
+        try linkedBook.validateLinks(plan:planning)
+        precondition(linkedBook.workersOnSite(day:SiteDate.key(start),clock:clock(100))==1)
+        try linkedBook.stop(linkedBook.timers[0].id,clock:clock(3600))
+        precondition(linkedBook.shifts[0].areaID==building.id)
+        do {try linkedBook.validateLinks(plan:SitePlan());fatalError("Missing linked area accepted")}catch{}
+        print("Site models, backup and linked shift tests passed")
     }
 }

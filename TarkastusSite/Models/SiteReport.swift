@@ -90,6 +90,8 @@ enum SiteReportBuilder {
             for s in shifts {
                 add("\n" + worker(s.workerID)); field(47,f.string(from:s.start)); field(48,f.string(from:s.end))
                 field(49,SiteTimeBook.time(s.breakSeconds)); field(51,SiteTimeBook.time(s.worked)); field(21,s.notes)
+                if let id=s.areaID {field(157,archive.plan?.path(id) ?? "")}
+                if let id=s.taskID {field(64,archive.plan?.tasks.first(where:{$0.id==id})?.title ?? "")}
             }
             field(63, SiteTimeBook.time(shifts.reduce(0) { $0+$1.worked }))
         case .tasks:

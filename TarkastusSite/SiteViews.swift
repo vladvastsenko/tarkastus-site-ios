@@ -72,6 +72,7 @@ struct SiteEventEditor: View {
     @AppStorage("siteLanguage") private var language = "en"
     @State var event: SiteEvent
     @State private var deleting = false
+    @State private var reminderNotice = false
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         NavigationStack {
@@ -79,6 +80,12 @@ struct SiteEventEditor: View {
                 TextField(t(348), text: $event.title)
                 TextField(t(13), text: $event.date)
                 Stepper(event.time, value: $event.minute, in: 0...1439, step: 5)
+                Toggle(t(349),isOn:Binding(get:{event.reminderMinutes != nil},set:{event.reminderMinutes=$0 ? 15 : nil}))
+                if event.reminderMinutes != nil {
+                    TextField(t(350),value:Binding(get:{event.reminderMinutes ?? 15},set:{event.reminderMinutes=$0}),format:.number).keyboardType(.numberPad)
+                    Button(t(352)){Task{reminderNotice = !(await SiteReminders.authorize());await SiteReminders.synchronize(store.archive.events)}}
+                    if reminderNotice{Text(t(351)).font(.caption)}
+                }
                 TextField(t(21), text: $event.notes, axis: .vertical)
                 if store.archive.events.contains(where: { $0.id == event.id }) {
                     Button(t(35), role: .destructive) { deleting = true }
@@ -87,7 +94,13 @@ struct SiteEventEditor: View {
             .navigationTitle(t(347))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(t(14)) { if store.update({ SiteArchive.upsert(event, in: &$0.events) }) { dismiss() } } }
+                ToolbarItem(placement: .confirmationAction) { Button(t(14)) {
+                    if store.update({ SiteArchive.upsert(event, in: &$0.events) }) {
+                        let wantsReminder=event.reminderMinutes != nil
+                        Task { if wantsReminder { _ = await SiteReminders.authorize() }; await SiteReminders.synchronize(store.archive.events) }
+                        dismiss()
+                    }
+                } }
             }
             .confirmationDialog(t(35) + "?", isPresented: $deleting) {
                 Button(t(35), role: .destructive) { if store.update({ $0.events.removeAll { $0.id == event.id } }) { dismiss() } }

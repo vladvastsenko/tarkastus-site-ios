@@ -5,11 +5,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      device_build:
+        description: Build unsigned device IPA
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
   group: site-ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: macos-15
@@ -23,3 +28,31 @@ jobs:
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate
       - run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
+      - name: Compile physical iPhone and iPad build (unsigned)
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)
+        run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
+      - name: Package unsigned IPA
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)
+        run: |
+          set -euo pipefail
+          app=device-build/Build/Products/Debug-iphoneos/TarkastusSite.app
+          test -d "$app"
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "fi.vladi.tarkastussite"
+          assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
+          assert (app / info["CFBundleExecutable"]).is_file()
+          assert not (app / "GoogleService-Info.plist").exists()
+          PY
+          mkdir -p package/Payload dist
+          ditto "$app" package/Payload/TarkastusSite.app
+          (cd package && zip -qry ../dist/TarkastusSite-unsigned.ipa Payload)
+          unzip -tq dist/TarkastusSite-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)) && hashFiles('dist/TarkastusSite-unsigned.ipa') != ''
+        with:
+          name: TarkastusSite-unsigned
+          path: dist/TarkastusSite-unsigned.ipa
+          retention-days: 14

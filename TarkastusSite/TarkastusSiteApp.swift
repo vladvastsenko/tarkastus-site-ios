@@ -91,7 +91,8 @@ import GoogleSignIn
             .environmentObject(network)
             .environmentObject(ads)
             .task { await premium.start() }
-            .onChange(of: phase) { p in if p == .active { Task { await premium.refresh() } } }
+            .task(id: store.archive.events) { await SiteReminders.synchronize(store.archive.events) }
+            .onChange(of: phase) { p in if p == .active { Task { await premium.refresh(); await SiteReminders.synchronize(store.archive.events) } } }
             .onOpenURL { url in if SiteDriveConfig.clientID != nil { _ = GIDSignIn.sharedInstance.handle(url) } }
             .environment(\.locale, Locale(identifier: language))
             .tint(.green)
@@ -139,6 +140,7 @@ struct SiteHome: View {
                 SiteMonthCalendar()
             }
             Section(t(273)) {
+                LabeledContent(t(26), value: String(store.archive.timeBook?.workersOnSite(day: SiteDate.key(Date())) ?? 0))
                 Picker(t(273), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
                     store.update { $0.activeProjectID = id }
                 })) {
