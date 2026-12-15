@@ -57,21 +57,29 @@ import GoogleSignIn
             SiteBiometricGate {
             Group {
                 if !onboarded {
-                    VStack(spacing: 16) {
-                        Image("SiteWelcome").resizable().scaledToFit()
-                        Picker(SiteLabels.text(22, language), selection: $language) {
-                            ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) }
-                        }.pickerStyle(.menu)
-                        Button(SiteLabels.text(152, language)) { greeting = false; onboarded = true }
-                            .buttonStyle(.borderedProminent)
-                    }.padding()
+                    SiteWelcomeLayout {
+                        VStack(spacing: 12) {
+                            Picker(SiteLabels.text(22, language), selection: $language) {
+                                ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) }
+                            }.pickerStyle(.menu)
+                            Button {
+                                greeting = false
+                                onboarded = true
+                            } label: {
+                                Text(SiteLabels.text(152, language)).frame(maxWidth: .infinity).padding(.vertical, 8)
+                            }.buttonStyle(.borderedProminent)
+                        }
+                    }
                 } else if greeting {
-                    VStack(spacing: 14) {
-                        Image("SiteWelcome").resizable().scaledToFit()
-                        Text(greetingText).font(.title2.bold())
-                    }.padding().task {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        if !Task.isCancelled { greeting = false }
+                    SiteWelcomeLayout {
+                        Text(greetingText).font(.title2.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                    }
+                    .task {
+                        do {
+                            try await Task.sleep(nanoseconds: 2_500_000_000)
+                            greeting = false
+                        } catch { }
                     }
                 } else {
                     NavigationStack { SiteHome() }
@@ -106,6 +114,44 @@ import GoogleSignIn
         let title = SiteLabels.text(hour < 5 || hour >= 18 ? 327 : hour < 12 ? 325 : 326, language)
         let name = store.archive.profile.firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? title : title + ", " + name
+    }
+}
+
+private struct SiteWelcomeLayout<Footer: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ViewBuilder var footer: () -> Footer
+    var body: some View {
+        GeometryReader { geo in
+            let horizontal = geo.size.width > geo.size.height && geo.size.width >= 580 && !dynamicTypeSize.isAccessibilitySize
+            ScrollView {
+                Group {
+                    if horizontal {
+                        HStack(spacing: 16) {
+                            artwork.frame(width: min(geo.size.width * 0.44, 500))
+                            footer().frame(maxWidth: 360)
+                        }
+                    } else {
+                        VStack(spacing: 16) {
+                            artwork.frame(maxHeight: min(geo.size.height * 0.55, 500))
+                            footer().frame(maxWidth: 360)
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height))
+            }
+        }
+        .foregroundStyle(Color(red: 0.06, green: 0.25, blue: 0.14))
+        .background(
+            LinearGradient(colors: [Color(red: 0.68, green: 0.86, blue: 0.70),
+                                   Color(red: 0.94, green: 0.98, blue: 0.94),
+                                   Color(red: 0.77, green: 0.90, blue: 0.78)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        )
+        .environment(\.colorScheme, .light)
+    }
+    private var artwork: some View {
+        Image("SiteWelcome").resizable().scaledToFit().accessibilityHidden(true)
     }
 }
 
