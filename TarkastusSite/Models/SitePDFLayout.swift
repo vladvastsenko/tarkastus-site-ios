@@ -36,6 +36,17 @@ struct SitePDFLayout: Codable, Equatable {
     var footer = ""
     var logo: [SitePhoto]? = nil
     var signature: SitePhoto? = nil
+    static let photoCounts = [1, 2, 4, 6, 9, 12]
+    static func grid(_ count: Int) -> (columns: Int, rows: Int) {
+        switch count {
+        case 1: return (1, 1)
+        case 2: return (1, 2)
+        case 6: return (2, 3)
+        case 9: return (3, 3)
+        case 12: return (3, 4)
+        default: return (2, 2)
+        }
+    }
     var photoCount = 4
     var photoQuality = 85
     var pageNumbers = true
@@ -43,7 +54,7 @@ struct SitePDFLayout: Codable, Equatable {
         placements[field] ?? SitePDFPlacement(right: field == .logo || field == .signature, bottom: field == .footer || field == .signature, pages: field == .signature ? .last : .all)
     }
     var valid: Bool {
-        header.count <= 1000 && footer.count <= 1000 && [4,9].contains(photoCount) && [50,70,85,100].contains(photoQuality) &&
+        header.count <= 1000 && footer.count <= 1000 && Self.photoCounts.contains(photoCount) && [50,70,85,100].contains(photoQuality) &&
         SitePhoto.validList(logo) && (logo?.count ?? 0) <= 1 && (signature?.valid ?? true)
     }
 }

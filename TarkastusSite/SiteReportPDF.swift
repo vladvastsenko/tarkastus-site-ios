@@ -14,7 +14,7 @@ enum SiteReportPDF {
                        profile: SiteProfile = SiteProfile(), layout: SitePDFLayout = SitePDFLayout(),
                        language: String = "en", uiLanguage: String = "en", includeDetails: Bool = false,
                        includeSignature: Bool = false) throws -> Data {
-        guard [4,9].contains(photoCount) else { throw SiteDataError.invalid }
+        guard SitePDFLayout.photoCounts.contains(photoCount) else { throw SiteDataError.invalid }
         let page = CGRect(x: 0, y: 0, width: a3 ? 842 : 595, height: a3 ? 1191 : 842)
         guard layout.valid else { throw SiteDataError.invalid }
         let columnWidth = (page.width - 88) / 2
@@ -107,8 +107,9 @@ enum SiteReportPDF {
                 cg.translateBy(x:rect.minX,y:rect.maxY); cg.scaleBy(x:1,y:-1)
                 CTFrameDraw(frame,cg); cg.restoreGState()
             }
-            let columns = photoCount==4 ? 2 : 3
-            let cellW=rect.width/CGFloat(columns), cellH=(rect.height-32)/CGFloat(columns)
+            let grid = SitePDFLayout.grid(photoCount)
+            let columns = grid.columns
+            let cellW=rect.width/CGFloat(columns), cellH=(rect.height-32)/CGFloat(grid.rows)
             for (groupIndex,group) in report.photos.enumerated() {
                 for start in stride(from:0,to:group.items.count,by:photoCount) {
                     begin()
@@ -169,7 +170,7 @@ struct SiteReportView: View {
             }
             Toggle("A3",isOn:$a3)
             Toggle(t(33),isOn:$photos)
-            if photos { Picker(t(33),selection:$photoCount) { Text("4 / page").tag(4); Text("9 / page").tag(9) } }
+            if photos { Picker(t(33),selection:$photoCount) { ForEach(SitePDFLayout.photoCounts,id:\.self) { Text(String($0)).tag($0) } } }
             Toggle(t(321),isOn:$profile)
             if profile && layout.placement(.signature).enabled && layout.signature != nil {
                 Toggle(t(335),isOn:$includeSignature)
@@ -186,7 +187,7 @@ struct SiteReportView: View {
             }.disabled(!store.available || pdfLanguage.isEmpty || currency.isEmpty)
         }.navigationTitle(t(37))
             .onAppear {
-                if pdfLanguage.isEmpty { photoCount=layout.photoCount; pdfLanguage=SiteLabels.languages.contains(store.archive.profile.documentLanguage) ? store.archive.profile.documentLanguage : language }
+                if pdfLanguage.isEmpty { photoCount=layout.photoCount; pdfLanguage=language }
                 if currency.isEmpty { currency=SiteMoney.currencies.contains(store.archive.profile.currency) ? store.archive.profile.currency : "EUR" }
             }
             .sheet(item:$preview) { value in SiteGeneratedPDFView(value:value,projectID:projectID) }

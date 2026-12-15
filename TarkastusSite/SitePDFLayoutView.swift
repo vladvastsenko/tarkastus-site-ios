@@ -27,7 +27,7 @@ struct SitePDFLayoutView: View {
                 SitePlacementEditor(title: field.label(language,text:t), placement: binding(field))
             }
             Section(t(33)) {
-                Picker(t(33), selection: $layout.photoCount) { Text("4").tag(4); Text("9").tag(9) }
+                Picker(t(33), selection: $layout.photoCount) { ForEach(SitePDFLayout.photoCounts, id: \.self) { Text(String($0)).tag($0) } }
                 Picker(local("Photo quality","Kuvien laatu","Качество фото"), selection: $layout.photoQuality) {
                     ForEach([50,70,85,100], id: \.self) { Text("\($0)%").tag($0) }
                 }

@@ -160,6 +160,11 @@ import Foundation
         precondition(pdfLayout.placement(.signature).pages == .last && !pdfLayout.placement(.signature).enabled)
         let roundTripLayout = try JSONDecoder().decode(SitePDFLayout.self, from: JSONEncoder().encode(pdfLayout))
         precondition(roundTripLayout == pdfLayout)
+        for count in SitePDFLayout.photoCounts {
+            pdfLayout.photoCount = count
+            let grid = SitePDFLayout.grid(count)
+            precondition(pdfLayout.valid && grid.columns * grid.rows == count)
+        }
         pdfLayout.photoCount = 8; precondition(!pdfLayout.valid)
         let objectFolder = try SiteDrivePolicy.objectFolder(client:"Customer",project:"House")
         precondition(objectFolder=="Customer — House")
