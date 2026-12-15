@@ -60,6 +60,17 @@ import Foundation
         first.predecessorIDs = [next.id]; planning.tasks[0] = first
         do { try planning.validate(projects: [project.id], workers: [worker.id]); fatalError("Cycle accepted") } catch {}
         precondition(SiteTaskStatus.allCases.map(\.label) == [67, 68, 69, 70])
-        print("Site archive, timers, hierarchy and task dependency tests passed")
+        var line = SiteEstimateLine(); line.description = "Material"; line.unit = "m2"; line.quantity = "2,5"; line.unitCost = "10"; line.markup = "20"; line.vat = "25,5"
+        let amounts = line.amounts("EUR")!
+        precondition(amounts.cost == 25 && amounts.net == 30 && amounts.vat == Decimal(string: "7.65")! && amounts.gross == Decimal(string: "37.65")!)
+        precondition(SiteMoney.round(Decimal(string: "1.005")!, currency: "EUR") == Decimal(string: "1.01")!)
+        precondition(SiteMoney.amount("1.001", currency: "EUR") == nil)
+        var estimate = SiteEstimate(projectID: project.id); estimate.title = "Estimate"; estimate.lines = [line]
+        var expense = SiteFinanceEntry(projectID: project.id); expense.description = "Materials"; expense.net = "25"; expense.vat = "6.38"
+        var foreign = expense; foreign.id = UUID(); foreign.currency = "RUB"
+        let financial = SiteFinance(estimates: [estimate], entries: [expense, foreign])
+        try financial.validate(projects: [project.id])
+        precondition(financial.balance(project: project.id, currency: "EUR").net == -25)
+        print("Site models, timer, task and decimal finance tests passed")
     }
 }

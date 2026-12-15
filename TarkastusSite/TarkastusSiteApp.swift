@@ -105,6 +105,7 @@ struct SiteHome: View {
                 NavigationLink { SiteDiaryList() } label: { Label(t(3), systemImage: "book.closed") }
                 NavigationLink { SiteTimeView() } label: { Label(t(43), systemImage: "clock") }
                 NavigationLink { SitePlanningView() } label: { Label(t(64), systemImage: "checklist") }
+                NavigationLink { SiteFinanceView() } label: { Label(t(129), systemImage: "chart.bar") }
             }
         }
         .navigationTitle(t(271))

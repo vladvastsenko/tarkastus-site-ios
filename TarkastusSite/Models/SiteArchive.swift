@@ -99,6 +99,7 @@ struct SiteArchive: Codable, Equatable {
     var profile = SiteProfile()
     var timeBook: SiteTimeBook? = nil
     var plan: SitePlan? = nil
+    var finance: SiteFinance? = nil
     var activeProjectID: UUID? = nil
 
     static func upsert<T: SiteRecord>(_ record: T, in records: inout [T]) {
@@ -119,6 +120,12 @@ struct SiteArchive: Codable, Equatable {
               activeProjectID.map({ projectIDs.contains($0) }) ?? true else { throw SiteDataError.invalid }
         try timeBook?.validate(projects: projectIDs)
         try plan?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)))
+        try finance?.validate(projects: projectIDs)
+    }
+    mutating func editFinance(_ edit: (inout SiteFinance) throws -> Void) rethrows {
+        var next = finance ?? SiteFinance()
+        try edit(&next)
+        finance = next
     }
     mutating func editPlan(_ edit: (inout SitePlan) throws -> Void) rethrows {
         var next = plan ?? SitePlan()
@@ -135,7 +142,7 @@ struct SiteArchive: Codable, Equatable {
         clients.removeAll { $0.id == id }
     }
     mutating func removeProject(_ id: UUID) throws {
-        guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false), !(plan?.areas.contains(where: { $0.projectID == id }) ?? false), !(plan?.tasks.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
+        guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false), !(plan?.areas.contains(where: { $0.projectID == id }) ?? false), !(plan?.tasks.contains(where: { $0.projectID == id }) ?? false), !(finance?.estimates.contains(where: { $0.projectID == id }) ?? false), !(finance?.entries.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
         projects.removeAll { $0.id == id }
         if activeProjectID == id { activeProjectID = nil }
     }

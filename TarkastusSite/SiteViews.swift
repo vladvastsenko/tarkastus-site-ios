@@ -249,7 +249,7 @@ struct SiteSettingsView: View {
             }
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
-            Picker(t(107), selection: $profile.currency) { ForEach(["EUR","USD","GBP","SEK","NOK","DKK","PLN","CHF","RUB"], id: \.self) { Text($0).tag($0) } }
+            Picker(t(107), selection: $profile.currency) { ForEach(SiteMoney.currencies, id: \.self) { Text($0).tag($0) } }
         }.navigationTitle(t(4))
             .toolbar { Button(t(14)) { if store.update({ $0.profile = profile }) { dismiss() } }.disabled(!store.available) }
     }
