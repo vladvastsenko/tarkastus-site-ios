@@ -5,12 +5,13 @@ import GoogleSignIn
     @Published private(set) var archive = SiteArchive()
     @Published private(set) var available = false
     @Published var error: String?
+    var editingAllowed: () -> Bool = { false }
     init() {
         do { archive = try SiteArchive.read(); available = true }
         catch { self.error = SiteDataError.unavailable.localizedDescription }
     }
     func restoreBackup(_ data: Data) -> Bool {
-        guard available else { return false }
+        guard available, editingAllowed() else { return false }
         do {
             let (next,language)=try SiteBackup.restore(data,current:archive)
             archive=next
@@ -21,9 +22,17 @@ import GoogleSignIn
     func reconcileTimers() {
         let clock = SiteClock.now
         guard archive.timeBook?.due(clock) == true else { return }
-        update { try $0.editTime { try $0.reconcile(clock) } }
+        commit { try $0.editTime { try $0.reconcile(clock) } }
     }
     @discardableResult func update(_ edit: (inout SiteArchive) throws -> Void) -> Bool {
+        guard editingAllowed() else {
+            let language=UserDefaults.standard.string(forKey:"siteLanguage") ?? "en"
+            error=language=="ru" ? "В Free для изменения данных требуется интернет." : language=="fi" ? "Free vaatii internet-yhteyden tietojen muuttamiseen." : "Free requires a connection to modify records."
+            return false
+        }
+        return commit(edit)
+    }
+    @discardableResult private func commit(_ edit: (inout SiteArchive) throws -> Void) -> Bool {
         guard available else { error = SiteDataError.unavailable.localizedDescription; return false }
         do {
             var next = archive
@@ -37,12 +46,15 @@ import GoogleSignIn
 @main struct TarkastusSiteApp: App {
     @StateObject private var store = SiteStore()
     @StateObject private var premium = SitePremium()
+    @StateObject private var network = SiteNetwork()
+    @StateObject private var ads = SiteAds()
     @Environment(\.scenePhase) private var phase
     @AppStorage("siteLanguage") private var language = "en"
     @AppStorage("siteOnboarded") private var onboarded = false
     @State private var greeting = UserDefaults.standard.bool(forKey: "siteOnboarded")
     var body: some Scene {
         WindowGroup {
+            SiteBiometricGate {
             Group {
                 if !onboarded {
                     VStack(spacing: 16) {
@@ -65,7 +77,9 @@ import GoogleSignIn
                     NavigationStack { SiteHome() }
                 }
             }
+            }
             .task {
+                store.editingAllowed = { SiteAccessPolicy.canEdit(premium: premium.hasPremium, online: network.status == .online) }
                 store.reconcileTimers()
                 while !Task.isCancelled {
                     try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -74,6 +88,8 @@ import GoogleSignIn
             }
             .environmentObject(store)
             .environmentObject(premium)
+            .environmentObject(network)
+            .environmentObject(ads)
             .task { await premium.start() }
             .onChange(of: phase) { p in if p == .active { Task { await premium.refresh() } } }
             .onOpenURL { url in if SiteDriveConfig.clientID != nil { _ = GIDSignIn.sharedInstance.handle(url) } }
@@ -94,10 +110,19 @@ import GoogleSignIn
 
 struct SiteHome: View {
     @EnvironmentObject private var store: SiteStore
+    @EnvironmentObject private var premium: SitePremium
+    @EnvironmentObject private var network: SiteNetwork
+    @EnvironmentObject private var ads: SiteAds
     @AppStorage("siteLanguage") private var language = "en"
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         List {
+            Section {
+                NavigationLink { SitePremiumView() } label: { Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown") }
+                if !premium.hasPremium && network.status != .online {
+                    Label(language == "ru" ? "Без интернета: только просмотр. Premium — работа офлайн." : language == "fi" ? "Ilman verkkoa: vain katselu. Premium toimii offline." : "Offline: read only. Premium supports offline work.", systemImage: "wifi.slash").font(.caption)
+                }
+            }
             Section(t(57)) {
                 ForEach(store.archive.events(on: SiteDate.key(Date()))) { event in
                     HStack { Text(event.time).monospacedDigit(); Text(event.title) }
@@ -135,6 +160,12 @@ struct SiteHome: View {
                 NavigationLink { SiteDocumentsView() } label: { Label(t(255), systemImage: "folder") }
                 NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if SiteAds.allowed(premium, network) && ads.ready { SiteTestBanner().frame(width: 320, height: 50) }
+        }
+        .task(id: SiteAds.allowed(premium, network)) {
+            if SiteAds.allowed(premium, network) { await ads.prepare(premium: premium, network: network); await ads.showPending(premium: premium, network: network) }
         }
         .navigationTitle(t(271))
         .toolbar {

@@ -3,6 +3,9 @@ options:
   deploymentTarget:
     iOS: "16.0"
 packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    exactVersion: 13.6.0
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     exactVersion: 8.0.0
@@ -12,6 +15,8 @@ targets:
     platform: iOS
     sources: [TarkastusSite]
     dependencies:
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
       - package: GoogleSignIn
         product: GoogleSignIn
     info:
@@ -20,6 +25,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLSchemes: ["$(SITE_GOOGLE_REVERSED_CLIENT_ID)"]
         GIDClientID: "$(SITE_GOOGLE_CLIENT_ID)"
+        GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
+        NSFaceIDUsageDescription: Unlock construction records.
         NSCameraUsageDescription: Photograph construction work and document observations.
         CFBundleDisplayName: Tarkastus Site
         UILaunchScreen: {}

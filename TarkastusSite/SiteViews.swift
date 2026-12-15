@@ -238,6 +238,9 @@ struct SiteDiaryEditor: View {
 }
 struct SiteSettingsView: View {
     @EnvironmentObject private var store: SiteStore
+    @EnvironmentObject private var premium: SitePremium
+    @EnvironmentObject private var network: SiteNetwork
+    @EnvironmentObject private var ads: SiteAds
     @Environment(\.dismiss) private var dismiss
     @AppStorage("siteLanguage") private var language = "en"
     @State var profile: SiteProfile
@@ -258,6 +261,10 @@ struct SiteSettingsView: View {
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(107), selection: $profile.currency) { ForEach(SiteMoney.currencies, id: \.self) { Text($0).tag($0) } }
+            SiteBiometricSetting()
+            if SiteAds.allowed(premium,network) && ads.privacyRequired {
+                Button(SiteAdsPrivacyWords.label(language)) { Task { await ads.privacyOptions(premium:premium,network:network) } }
+            }
             NavigationLink("Premium") { SitePremiumView() }
             NavigationLink("Google Drive") { SiteDriveView() }
         }.navigationTitle(t(4))

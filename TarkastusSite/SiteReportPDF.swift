@@ -199,6 +199,9 @@ struct SiteReportPreviewData: Identifiable {
 }
 struct SiteGeneratedPDFView: View {
     @EnvironmentObject private var store:SiteStore
+    @EnvironmentObject private var premium:SitePremium
+    @EnvironmentObject private var network:SiteNetwork
+    @EnvironmentObject private var ads:SiteAds
     @Environment(\.dismiss) private var dismiss
     @AppStorage("siteLanguage") private var language="en"
     let value:SiteReportPreviewData
@@ -223,7 +226,7 @@ struct SiteGeneratedPDFView: View {
             guard let pdf, let project=store.archive.projects.first(where:{$0.id==projectID}) else { throw SiteDataError.invalid }
             let title=SiteDocumentStore.safeName(project.name+"_"+value.title+"_"+SiteDate.key(Date()))
             let doc=try SiteDocumentStore.persist(value.data,title:title,project:projectID,kind:.report,pages:pdf.pageCount)
-            if store.update({$0.saveDocument(doc)}) { saved=try SiteDocumentStore.verifiedURL(doc) }
+            if store.update({$0.saveDocument(doc)}) { saved=try SiteDocumentStore.verifiedURL(doc); ads.recordExport(premium:premium,network:network) }
         } catch { store.error=error.localizedDescription }
     }
 }
