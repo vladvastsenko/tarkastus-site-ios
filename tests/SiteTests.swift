@@ -59,6 +59,7 @@ import Foundation
         do { try planning.removeTask(first.id); fatalError("Predecessor deleted") } catch {}
         first.predecessorIDs = [next.id]; planning.tasks[0] = first
         do { try planning.validate(projects: [project.id], workers: [worker.id]); fatalError("Cycle accepted") } catch {}
+        precondition(SiteTaskStatus.allCases.map(\.label) == [67, 68, 69, 70])
         print("Site archive, timers, hierarchy and task dependency tests passed")
     }
 }

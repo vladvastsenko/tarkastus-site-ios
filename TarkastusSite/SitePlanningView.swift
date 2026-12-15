@@ -18,17 +18,17 @@ struct SitePlanningView: View {
             }
             if let project {
                 NavigationLink { SiteAreaView(projectID: project, parent: nil) } label: { Label("Project structure", systemImage: "square.stack.3d.up") }
-                Section("Project overview") {
+                Section(t(274)) {
                     let done = tasks.filter { $0.status == .done }.count
-                    LabeledContent(t(69), value: "\(done) / \(tasks.count)")
+                    LabeledContent(t(70), value: "\(done) / \(tasks.count)")
                     let progress = tasks.isEmpty ? 0 : Double(tasks.map(\.progress).reduce(0,+)) / Double(tasks.count)
                     ProgressView(value: progress, total: 100) { Text("Average task progress") } currentValueLabel: { Text("\(Int(progress))%") }
-                    LabeledContent("Overdue", value: String(tasks.filter { $0.overdue(SiteDate.key(Date())) }.count))
+                    LabeledContent(t(75), value: String(tasks.filter { $0.overdue(SiteDate.key(Date())) }.count))
                     if !tasks.isEmpty {
-                        NavigationLink { SiteGanttView(tasks: tasks) } label: { Label("Schedule", systemImage: "chart.bar.xaxis") }
+                        NavigationLink { SiteGanttView(tasks: tasks) } label: { Label(t(83), systemImage: "chart.bar.xaxis") }
                     }
                 }
-                Section(t(63)) {
+                Section(t(64)) {
                     ForEach(tasks) { task in
                         Button { editing = task } label: {
                             VStack(alignment: .leading, spacing: 5) {
@@ -37,15 +37,15 @@ struct SitePlanningView: View {
                                 if let area = task.areaID { Text(plan.path(area)).font(.caption2) }
                                 if let worker = store.archive.timeBook?.workers.first(where: { $0.id == task.workerID }) { Text(worker.name).font(.caption) }
                                 ProgressView(value: Double(task.progress), total: 100)
-                                if plan.conflict(task) { Text("Schedule conflict").font(.caption).foregroundStyle(.orange) }
-                                if task.overdue(SiteDate.key(Date())) { Text("Overdue").font(.caption).foregroundStyle(.red) }
+                                if plan.conflict(task) { Text(t(85)).font(.caption).foregroundStyle(.orange) }
+                                if task.overdue(SiteDate.key(Date())) { Text(t(75)).font(.caption).foregroundStyle(.red) }
                             }
                         }
                     }
-                    Button(t(64)) { editing = SiteTask(projectID: project) }.disabled(!store.available)
+                    Button(t(65)) { editing = SiteTask(projectID: project) }.disabled(!store.available)
                 }
             }
-        }.navigationTitle(t(63))
+        }.navigationTitle(t(64))
             .sheet(item: $editing) { SiteTaskEditor(task: $0) }
     }
 }
@@ -126,7 +126,7 @@ struct SiteTaskEditor: View {
                 }
                 TextField(t(73), text: $task.startDate)
                 TextField(t(74), text: $task.endDate)
-                Picker(t(65), selection: Binding(get: { task.status }, set: { status in
+                Picker(t(66), selection: Binding(get: { task.status }, set: { status in
                     task.status = status
                     if status == .done { task.progress = 100 }
                     else if task.progress == 100 { task.progress = 99 }
@@ -137,23 +137,23 @@ struct SiteTaskEditor: View {
                     else if task.status == .done { task.status = .inProgress }
                 }), in: 0...100, step: 5)
                 Section("Work planning") {
-                    TextField("Resources", text: $task.resources, axis: .vertical)
-                    TextField("Materials", text: $task.materials, axis: .vertical)
-                    TextField("Risks", text: $task.risks, axis: .vertical)
-                    TextField("Quality requirements", text: $task.quality, axis: .vertical)
+                    TextField(t(76), text: $task.resources, axis: .vertical)
+                    TextField(t(77), text: $task.materials, axis: .vertical)
+                    TextField(t(78), text: $task.risks, axis: .vertical)
+                    TextField(t(79), text: $task.quality, axis: .vertical)
                     TextField(t(21), text: $task.notes, axis: .vertical)
                 }
-                Section("Predecessor tasks") {
+                Section(t(84)) {
                     ForEach(plan.tasks.filter { $0.projectID == task.projectID && $0.id != task.id }) { p in
                         Toggle(p.title, isOn: Binding(get: { task.predecessorIDs.contains(p.id) }, set: { selected in
                             task.predecessorIDs.removeAll { $0 == p.id }
                             if selected { task.predecessorIDs.append(p.id) }
                         }))
                     }
-                    if plan.conflict(task) { Text("Schedule conflict").foregroundStyle(.orange) }
+                    if plan.conflict(task) { Text(t(85)).foregroundStyle(.orange) }
                 }
                 if plan.tasks.contains(where: { $0.id == task.id }) { Button(t(35), role: .destructive) { deleting = true } }
-            }.navigationTitle(t(64))
+            }.navigationTitle(t(65))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

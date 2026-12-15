@@ -19,7 +19,7 @@ struct SiteArea: SiteRecord {
 enum SiteTaskStatus: String, Codable, CaseIterable {
     case planned, inProgress, blocked, done
     var label: Int {
-        switch self { case .planned: return 66; case .inProgress: return 67; case .blocked: return 68; case .done: return 69 }
+        switch self { case .planned: return 67; case .inProgress: return 68; case .blocked: return 69; case .done: return 70 }
     }
 }
 struct SiteTask: SiteRecord {
