@@ -62,6 +62,12 @@ jobs:
           assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
           assert (app / info["CFBundleExecutable"]).is_file()
           assert not (app / "GoogleService-Info.plist").exists()
+          privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+          reasons = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
+                     for item in privacy["NSPrivacyAccessedAPITypes"]}
+          assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == {"CA92.1"}
+          assert reasons["NSPrivacyAccessedAPICategoryFileTimestamp"] == {"C617.1", "3B52.1"}
+          assert reasons["NSPrivacyAccessedAPICategorySystemBootTime"] == {"35F9.1"}
           PY
           mkdir -p package/Payload dist
           ditto "$app" package/Payload/TarkastusSite.app
