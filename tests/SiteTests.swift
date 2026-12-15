@@ -153,6 +153,14 @@ import Foundation
         let report = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-15", to: "2026-12-15") { String($0) }
         precondition(report.lines.contains(where: { $0.contains("Installed door") }))
         do { _ = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-16") { String($0) }; fatalError("Empty report accepted") } catch {}
-        print("Site models, document integrity and report selection tests passed")
+        var pdfLayout = SitePDFLayout()
+        pdfLayout.placements[.company] = SitePDFPlacement(enabled: true, right: true, bottom: false, pages: .first)
+        precondition(pdfLayout.valid && pdfLayout.placement(.company).pages.visible(1,3))
+        precondition(!pdfLayout.placement(.company).pages.visible(2,3))
+        precondition(pdfLayout.placement(.signature).pages == .last && !pdfLayout.placement(.signature).enabled)
+        let roundTripLayout = try JSONDecoder().decode(SitePDFLayout.self, from: JSONEncoder().encode(pdfLayout))
+        precondition(roundTripLayout == pdfLayout)
+        pdfLayout.photoCount = 8; precondition(!pdfLayout.valid)
+        print("Site models, document integrity, report selection and PDF layout tests passed")
     }
 }
