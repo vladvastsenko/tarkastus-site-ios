@@ -176,37 +176,7 @@ struct SiteDocumentEditor: View {
                         shareURL = nil
                     }.frame(minHeight: 240)
                 } else { Text(t(19)).frame(maxHeight: .infinity) }
-                Form {
-                    TextField(t(8), text: $item.title)
-                    if item.kind == .plan {
-                        Toggle("Add numbered mark", isOn: $marking)
-                        Picker("Mark", selection: $selectedMark) {
-                            Text("—").tag(UUID?.none)
-                            ForEach(item.marks) { mark in Text("#" + String(mark.number) + " · p. " + String(mark.page + 1)).tag(Optional(mark.id)) }
-                        }
-                        if let i = item.marks.firstIndex(where: { $0.id == selectedMark }) {
-                            TextField(t(21), text: $item.marks[i].note, axis: .vertical)
-                            Picker(t(64), selection: $item.marks[i].taskID) {
-                                Text("—").tag(UUID?.none)
-                                ForEach((store.archive.plan?.tasks ?? []).filter { $0.projectID == item.projectID }) { task in Text(task.title).tag(Optional(task.id)) }
-                            }.onChange(of: item.marks[i].taskID) { id in if id != nil { item.marks[i].defectID = nil } }
-                            Picker(t(390), selection: $item.marks[i].defectID) {
-                                Text("—").tag(UUID?.none)
-                                ForEach((store.archive.safetyBook?.defects ?? []).filter { $0.projectID == item.projectID }) { defect in Text(defect.description).tag(Optional(defect.id)) }
-                            }.onChange(of: item.marks[i].defectID) { id in if id != nil { item.marks[i].taskID = nil } }
-                            Picker(t(157), selection: $item.marks[i].areaID) {
-                                Text("—").tag(UUID?.none)
-                                ForEach((store.archive.plan?.areas ?? []).filter { $0.projectID == item.projectID }) { area in Text(store.archive.plan?.path(area.id) ?? area.name).tag(Optional(area.id)) }
-                            }
-                            Button(t(35), role: .destructive) { deleteMark = item.marks[i].id }
-                        }
-                    }
-                    if item.kind == .plan && !item.marks.isEmpty {
-                        Button("Save marked PDF copy") { exportMarked() }.disabled(!item.valid || pdf == nil)
-                    }
-                    if let shareURL { ShareLink(item: shareURL) }
-                    Button(t(35), role: .destructive) { deleting = true }
-                }.frame(maxHeight: 320)
+                editorForm.frame(maxHeight: 320)
             }.navigationTitle(t(37))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
@@ -226,6 +196,34 @@ struct SiteDocumentEditor: View {
                 }
         }
     }
+    private var editorForm: some View {
+        Form {
+            TextField(t(8), text: $item.title)
+            if item.kind == .plan { markControls }
+            if item.kind == .plan && !item.marks.isEmpty {
+                Button("Save marked PDF copy") { exportMarked() }.disabled(!item.valid || pdf == nil)
+            }
+            if let shareURL { ShareLink(item: shareURL) }
+            Button(t(35), role: .destructive) { deleting = true }
+        }
+    }
+    private var markControls: some View {
+        Section {
+            Toggle("Add numbered mark", isOn: $marking)
+            Picker("Mark", selection: $selectedMark) {
+                Text("—").tag(UUID?.none)
+                ForEach(item.marks) { mark in
+                    Text("#\(mark.number) · p. \(mark.page + 1)").tag(Optional(mark.id))
+                }
+            }
+            if let id = selectedMark, let mark = item.marks.first(where: { $0.id == id }) {
+                SiteMarkFields(mark: Binding(get: { item.marks.first(where: { $0.id == id }) ?? mark }, set: { updated in
+                    if let i = item.marks.firstIndex(where: { $0.id == id }) { item.marks[i] = updated }
+                }), projectID: item.projectID)
+                Button(t(35), role: .destructive) { deleteMark = id }
+            }
+        }
+    }
     private func exportMarked() {
         do {
             // Validate references and save the exact current mark set before exporting.
@@ -236,5 +234,39 @@ struct SiteDocumentEditor: View {
             let copy = try SiteDocumentStore.persist(data, title: name, project: item.projectID, kind: .report, pages: item.pageCount)
             if store.update({ $0.saveDocument(copy) }) { shareURL = try SiteDocumentStore.verifiedURL(copy) }
         } catch { store.error = error.localizedDescription }
+    }
+}
+
+private struct SiteMarkFields: View {
+    @EnvironmentObject private var store: SiteStore
+    @AppStorage("siteLanguage") private var language = "en"
+    @Binding var mark: SitePlanMark
+    let projectID: UUID
+    private var tasks: [SiteTask] { (store.archive.plan?.tasks ?? []).filter { $0.projectID == projectID } }
+    private var defects: [SiteDefect] { (store.archive.safetyBook?.defects ?? []).filter { $0.projectID == projectID } }
+    private var areas: [SiteArea] { (store.archive.plan?.areas ?? []).filter { $0.projectID == projectID } }
+    private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
+    var body: some View {
+        Group {
+            TextField(t(21), text: $mark.note, axis: .vertical)
+            Picker(t(64), selection: Binding(get: { mark.taskID }, set: { id in
+                mark.taskID = id
+                if id != nil { mark.defectID = nil }
+            })) {
+                Text("—").tag(UUID?.none)
+                ForEach(tasks) { task in Text(task.title).tag(Optional(task.id)) }
+            }
+            Picker(t(390), selection: Binding(get: { mark.defectID }, set: { id in
+                mark.defectID = id
+                if id != nil { mark.taskID = nil }
+            })) {
+                Text("—").tag(UUID?.none)
+                ForEach(defects) { defect in Text(defect.description).tag(Optional(defect.id)) }
+            }
+            Picker(t(157), selection: $mark.areaID) {
+                Text("—").tag(UUID?.none)
+                ForEach(areas) { area in Text(store.archive.plan?.path(area.id) ?? area.name).tag(Optional(area.id)) }
+            }
+        }
     }
 }

@@ -80,6 +80,7 @@ struct SiteProfile: Codable, Equatable {
     var address = ""
     var documentLanguage = "en"
     var currency = "EUR"
+    var pdfLayout: SitePDFLayout? = nil
 }
 enum SiteDataError: LocalizedError {
     case invalid, referenced, unavailable
@@ -123,6 +124,7 @@ struct SiteArchive: Codable, Equatable {
               diary.allSatisfy({ projectIDs.contains($0.projectID) && SiteDate.valid($0.date) && ($0.workerCount.map { $0 >= 0 } ?? true) && SitePhoto.validList($0.photos) }),
               events.count <= 1000, events.allSatisfy({ filled($0.title) && $0.title.count <= 200 && $0.notes.count <= 2000 && SiteDate.valid($0.date) && (0..<1440).contains($0.minute) && ($0.reminderMinutes.map { (0...43200).contains($0) } ?? true) }),
               activeProjectID.map({ projectIDs.contains($0) }) ?? true else { throw SiteDataError.invalid }
+        guard profile.pdfLayout?.valid ?? true else { throw SiteDataError.invalid }
         try timeBook?.validate(projects: projectIDs)
         try plan?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)))
         try finance?.validate(projects: projectIDs)

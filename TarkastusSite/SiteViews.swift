@@ -254,6 +254,7 @@ struct SiteSettingsView: View {
                 TextField(t(358), text: $profile.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 TextField("Address", text: $profile.address)
             }
+            NavigationLink { SitePDFLayoutView(layout: Binding(get: { profile.pdfLayout ?? SitePDFLayout() }, set: { profile.pdfLayout = $0 })) } label: { Label(t(333), systemImage: "doc.text") }
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(107), selection: $profile.currency) { ForEach(SiteMoney.currencies, id: \.self) { Text($0).tag($0) } }
