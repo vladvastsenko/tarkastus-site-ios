@@ -113,6 +113,26 @@ struct SiteBackup: Codable {
         if b.documents?.isEmpty == true { b.documents = nil }
         return b == SiteArchive()
     }
+    // Roll back only files created by this restore if validation or the state commit fails.
+    static func install(_ attachments: [SiteBackupAttachment], root: URL, commit: () throws -> Void) throws {
+        let fm = FileManager.default
+        var added: [URL] = []
+        do {
+            for item in attachments {
+                let url = try checkedPath(item.path, root: root)
+                if !fm.fileExists(atPath: url.path) {
+                    try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try item.data.write(to: url, options: .withoutOverwriting)
+                    added.append(url)
+                }
+                guard try SiteDocumentStore.checkedData(url) == item.data else { throw SiteDataError.invalid }
+            }
+            try commit()
+        } catch {
+            for url in added.reversed() { try? fm.removeItem(at: url) }
+            throw error
+        }
+    }
     // Never overwrite attachments. Commit archive only after all referenced files
     // are verified. Preserve previous state on any failure.
     static func restore(_ data: Data, current: SiteArchive, file: URL = SiteArchive.file) throws -> (SiteArchive,String) {
@@ -130,20 +150,14 @@ struct SiteBackup: Codable {
                 guard try SiteDocumentStore.checkedData(url) == item.data else { throw SiteDataError.invalid }
             }
         }
-        for item in backup.attachments {
-            let url = try checkedPath(item.path,root:root)
-            if !fm.fileExists(atPath:url.path) {
-                try fm.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-                try item.data.write(to:url,options:.withoutOverwriting)
+        try install(backup.attachments, root: root) {
+            // Save old personal settings before replacing state (even in empty archive).
+            if fm.fileExists(atPath: file.path) {
+                let recovery = root.appendingPathComponent("pre-restore-"+UUID().uuidString+".json")
+                try fm.copyItem(at: file, to: recovery)
             }
-            guard try SiteDocumentStore.checkedData(url) == item.data else { throw SiteDataError.invalid }
+            try archive.write(to: file)
         }
-        // Save old personal settings before replacing state (even in empty archive).
-        if fm.fileExists(atPath:file.path) {
-            let recovery = root.appendingPathComponent("pre-restore-"+UUID().uuidString+".json")
-            try fm.copyItem(at:file,to:recovery)
-        }
-        try archive.write(to:file)
         return (archive,backup.language)
     }
 }

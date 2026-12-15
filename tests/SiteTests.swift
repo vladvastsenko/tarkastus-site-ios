@@ -183,6 +183,21 @@ import Foundation
         let backupBytes=try SiteBackup.create(archive:snapshot,language:"ru",root:backupRoot)
         let (decodedBackup,backupState)=try SiteBackup.read(backupBytes)
         precondition(backupState==snapshot && decodedBackup.attachments.count==2)
+        let rollbackRoot=folder.appendingPathComponent("rollback")
+        let existingItem=decodedBackup.attachments[0]
+        let existingURL=try SiteBackup.checkedPath(existingItem.path,root:rollbackRoot)
+        try FileManager.default.createDirectory(at:existingURL.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try existingItem.data.write(to:existingURL)
+        do {
+            try SiteBackup.install(decodedBackup.attachments,root:rollbackRoot) { throw SiteDataError.invalid }
+            fatalError("Failed restore commit accepted")
+        } catch {}
+        let preservedItem=try Data(contentsOf:existingURL)
+        precondition(preservedItem==existingItem.data)
+        for item in decodedBackup.attachments.dropFirst() {
+            let removed=try SiteBackup.checkedPath(item.path,root:rollbackRoot)
+            precondition(!FileManager.default.fileExists(atPath:removed.path))
+        }
         let target=folder.appendingPathComponent("restore/state.json")
         let (restoredBackup,restoredLanguage)=try SiteBackup.restore(backupBytes,current:SiteArchive(),file:target)
         precondition(restoredBackup==snapshot && restoredLanguage=="ru")
