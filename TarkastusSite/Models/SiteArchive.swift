@@ -102,6 +102,7 @@ struct SiteArchive: Codable, Equatable {
     var finance: SiteFinance? = nil
     var procurement: SiteProcurement? = nil
     var safetyBook: SiteSafetyBook? = nil
+    var qualityBook: SiteQualityBook? = nil
     var activeProjectID: UUID? = nil
 
     static func upsert<T: SiteRecord>(_ record: T, in records: inout [T]) {
@@ -125,6 +126,12 @@ struct SiteArchive: Codable, Equatable {
         try finance?.validate(projects: projectIDs)
         try procurement?.validate(projects: projectIDs)
         try safetyBook?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)), areas: plan?.areas ?? [])
+        try qualityBook?.validate(projects: projectIDs)
+    }
+    mutating func editQuality(_ edit: (inout SiteQualityBook) throws -> Void) rethrows {
+        var next = qualityBook ?? SiteQualityBook()
+        try edit(&next)
+        qualityBook = next
     }
     mutating func editSafety(_ edit: (inout SiteSafetyBook) throws -> Void) rethrows {
         var next = safetyBook ?? SiteSafetyBook()

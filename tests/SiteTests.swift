@@ -107,6 +107,28 @@ import Foundation
         try safetyBook.validate(projects: [project.id], workers: [worker.id], areas: [building, entrance])
         precondition(safetyBook.deadlines(safety.date).isEmpty)
         do { try safetyBook.validate(projects: [project.id], workers: [worker.id], areas: []); fatalError("Missing area accepted") } catch {}
-        print("Site models, finance, procurement and safety tests passed")
+        var quality = SiteQualityBook()
+        var handover = SiteHandover(projectID: project.id)
+        handover.title = "Handover"; handover.participants = "Team"; handover.scope = "Site"; handover.date = "2026-12-15"
+        handover.defects = [SiteCorrection(location: "Room", description: "Repair", action: "Correct", responsible: "Worker", dueDate: "2026-12-16")]
+        try quality.saveHandover(handover)
+        handover.decision = .accepted; handover.decisionDate = handover.date; handover.decidedBy = "Inspector"; handover.reference = "Minutes"
+        do { try quality.saveHandover(handover); fatalError("Accepted open defects") } catch {}
+        handover.decision = .reserved
+        try quality.saveHandover(handover)
+        handover = quality.handovers[0]
+        precondition(handover.openAtDecision.count == 1)
+        handover.defects[0].closedDate = "2026-12-16"; handover.defects[0].verifiedBy = "Inspector"; handover.defects[0].closureNote = "Checked"
+        try quality.saveHandover(handover)
+        precondition(quality.handovers[0].openAtDecision.count == 1)
+        handover.title = "Changed"
+        do { try quality.saveHandover(handover); fatalError("Changed locked decision") } catch {}
+        var checklistTemplate = SiteChecklistTemplate(); checklistTemplate.title = "Room"; checklistTemplate.raw = "Door\nFloor"
+        var run = SiteChecklist(projectID: project.id, template: checklistTemplate)
+        checklistTemplate.raw = "Changed"; run.checks[0] = true
+        precondition(run.valid && run.items == ["Door","Floor"] && run.checks == [true,false])
+        quality.templates = [checklistTemplate]; quality.checklists = [run]
+        try quality.validate(projects: [project.id])
+        print("Site models, safety, handover lock and checklist snapshot tests passed")
     }
 }
