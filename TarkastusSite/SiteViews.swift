@@ -67,7 +67,7 @@ struct SiteEventEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(t(342), text: $event.title)
+                TextField(t(348), text: $event.title)
                 TextField(t(13), text: $event.date)
                 Stepper(event.time, value: $event.minute, in: 0...1439, step: 5)
                 TextField(t(21), text: $event.notes, axis: .vertical)
@@ -75,7 +75,7 @@ struct SiteEventEditor: View {
                     Button(t(35), role: .destructive) { deleting = true }
                 }
             }
-            .navigationTitle(t(341))
+            .navigationTitle(t(347))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(t(14)) { if store.update({ SiteArchive.upsert(event, in: &$0.events) }) { dismiss() } } }
@@ -237,16 +237,16 @@ struct SiteSettingsView: View {
             Section(t(321)) {
                 TextField(t(322), text: $profile.firstName)
                 TextField(t(323), text: $profile.lastName)
-                TextField(t(333), text: $profile.role)
+                TextField(t(334), text: $profile.role)
                 TextField("Company", text: $profile.company)
                 TextField("Business ID", text: $profile.businessID)
                 TextField("Phone", text: $profile.phone)
-                TextField(t(355), text: $profile.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                TextField(t(358), text: $profile.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 TextField("Address", text: $profile.address)
             }
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
-            Picker(t(106), selection: $profile.currency) { ForEach(["EUR","USD","GBP","SEK","NOK","DKK","PLN","CHF","RUB"], id: \.self) { Text($0).tag($0) } }
+            Picker(t(107), selection: $profile.currency) { ForEach(["EUR","USD","GBP","SEK","NOK","DKK","PLN","CHF","RUB"], id: \.self) { Text($0).tag($0) } }
         }.navigationTitle(t(4))
             .toolbar { Button(t(14)) { if store.update({ $0.profile = profile }) { dismiss() } }.disabled(!store.available) }
     }

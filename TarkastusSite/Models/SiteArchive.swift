@@ -2,7 +2,12 @@ import Foundation
 
 // Local civil dates are stored independently of UTC modification timestamps.
 enum SiteDate {
-    static func key(_ date: Date, calendar: Calendar = .current) -> String {
+    static var localGregorian: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }
+    static func key(_ date: Date, calendar: Calendar = localGregorian) -> String {
         let p = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
     }

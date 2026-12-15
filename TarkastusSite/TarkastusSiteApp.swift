@@ -33,7 +33,7 @@ import SwiftUI
                         Picker(SiteLabels.text(22, language), selection: $language) {
                             ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) }
                         }.pickerStyle(.menu)
-                        Button(SiteLabels.text(151, language)) { greeting = false; onboarded = true }
+                        Button(SiteLabels.text(152, language)) { greeting = false; onboarded = true }
                             .buttonStyle(.borderedProminent)
                     }.padding()
                 } else if greeting {
@@ -58,7 +58,7 @@ import SwiftUI
     }
     private var greetingText: String {
         let hour = Calendar.current.component(.hour, from: Date())
-        let title = SiteLabels.text(hour < 5 || hour >= 18 ? 326 : hour < 12 ? 324 : 325, language)
+        let title = SiteLabels.text(hour < 5 || hour >= 18 ? 327 : hour < 12 ? 325 : 326, language)
         let name = store.archive.profile.firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? title : title + ", " + name
     }
@@ -70,27 +70,27 @@ struct SiteHome: View {
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         List {
-            Section(t(56)) {
+            Section(t(57)) {
                 ForEach(store.archive.events(on: SiteDate.key(Date()))) { event in
                     HStack { Text(event.time).monospacedDigit(); Text(event.title) }
                 }
                 SiteMonthCalendar()
             }
-            Section(t(272)) {
-                Picker(t(272), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
+            Section(t(273)) {
+                Picker(t(273), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
                     store.update { $0.activeProjectID = id }
                 })) {
                     Text("—").tag(UUID?.none)
                     ForEach(store.archive.projects) { Text($0.name).tag(Optional($0.id)) }
                 }.disabled(!store.available)
             }
-            Section(t(274)) {
+            Section(t(275)) {
                 NavigationLink { SiteClientsView() } label: { Label(t(1), systemImage: "person.2") }
                 NavigationLink { SiteProjectsView() } label: { Label(t(2), systemImage: "building.2") }
                 NavigationLink { SiteDiaryList() } label: { Label(t(3), systemImage: "book.closed") }
             }
         }
-        .navigationTitle(t(270))
+        .navigationTitle(t(271))
         .toolbar {
             ToolbarItem(placement: .principal) { Image("SiteHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Site") }
             ToolbarItem(placement: .navigationBarTrailing) {
