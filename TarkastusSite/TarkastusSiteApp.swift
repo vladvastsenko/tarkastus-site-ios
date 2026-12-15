@@ -106,6 +106,7 @@ struct SiteHome: View {
                 NavigationLink { SiteTimeView() } label: { Label(t(43), systemImage: "clock") }
                 NavigationLink { SitePlanningView() } label: { Label(t(64), systemImage: "checklist") }
                 NavigationLink { SiteFinanceView() } label: { Label(t(129), systemImage: "chart.bar") }
+                NavigationLink { SiteProcurementView() } label: { Label(t(191), systemImage: "shippingbox") }
             }
         }
         .navigationTitle(t(271))

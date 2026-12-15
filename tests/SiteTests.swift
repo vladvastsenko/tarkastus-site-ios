@@ -71,6 +71,23 @@ import Foundation
         let financial = SiteFinance(estimates: [estimate], entries: [expense, foreign])
         try financial.validate(projects: [project.id])
         precondition(financial.balance(project: project.id, currency: "EUR").net == -25)
-        print("Site models, timer, task and decimal finance tests passed")
+        var procurement = SiteProcurement()
+        var supplier = SiteSupplier(); supplier.name = "Supplier"
+        procurement.suppliers = [supplier]
+        var purchase = SitePurchase(projectID: project.id, supplierID: supplier.id)
+        purchase.description = "Tile"; purchase.quantity = "10"; purchase.unit = "m2"; purchase.unitCost = "20"; purchase.vat = "25.5"
+        try procurement.savePurchase(purchase)
+        purchase.status = .ordered; try procurement.savePurchase(purchase)
+        var delivery = SiteDelivery(); delivery.accepted = "6"; delivery.reference = "D1"; delivery.receivedBy = "Worker"
+        purchase.deliveries = [delivery]; try procurement.savePurchase(purchase)
+        try procurement.validate(projects: [project.id])
+        precondition(procurement.balances(project: project.id).first?.quantity == 6)
+        var move = SiteStockMove(projectID: project.id); move.material = " tile "; move.unit = "M2"; move.quantity = "4"; move.receipt = false
+        procurement.moves.append(move)
+        try procurement.validate(projects: [project.id])
+        precondition(procurement.balances(project: project.id).first?.quantity == 2)
+        move.id = UUID(); procurement.moves.append(move)
+        do { try procurement.validate(projects: [project.id]); fatalError("Negative stock accepted") } catch {}
+        print("Site models, timer, tasks, finance and stock tests passed")
     }
 }
