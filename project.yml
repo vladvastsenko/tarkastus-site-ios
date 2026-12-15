@@ -2,16 +2,34 @@ name: TarkastusSite
 options:
   deploymentTarget:
     iOS: "16.0"
+packages:
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 8.0.0
 targets:
   TarkastusSite:
     type: application
     platform: iOS
     sources: [TarkastusSite]
+    dependencies:
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: ["$(SITE_GOOGLE_REVERSED_CLIENT_ID)"]
+        GIDClientID: "$(SITE_GOOGLE_CLIENT_ID)"
+        NSCameraUsageDescription: Photograph construction work and document observations.
+        CFBundleDisplayName: Tarkastus Site
+        UILaunchScreen: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastussite
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
+        SITE_GOOGLE_CLIENT_ID: not-configured
+        SITE_GOOGLE_REVERSED_CLIENT_ID: fi.vladi.tarkastussite.oauth-not-configured
         INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Site
         INFOPLIST_KEY_NSCameraUsageDescription: Photograph construction work and document observations.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

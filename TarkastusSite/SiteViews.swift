@@ -258,6 +258,8 @@ struct SiteSettingsView: View {
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(107), selection: $profile.currency) { ForEach(SiteMoney.currencies, id: \.self) { Text($0).tag($0) } }
+            NavigationLink("Premium") { SitePremiumView() }
+            NavigationLink("Google Drive") { SiteDriveView() }
         }.navigationTitle(t(4))
             .toolbar { Button(t(14)) { if store.update({ $0.profile = profile }) { dismiss() } }.disabled(!store.available) }
     }

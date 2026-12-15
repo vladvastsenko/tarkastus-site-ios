@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 @MainActor final class SiteStore: ObservableObject {
     @Published private(set) var archive = SiteArchive()
@@ -26,6 +27,8 @@ import SwiftUI
 }
 @main struct TarkastusSiteApp: App {
     @StateObject private var store = SiteStore()
+    @StateObject private var premium = SitePremium()
+    @Environment(\.scenePhase) private var phase
     @AppStorage("siteLanguage") private var language = "en"
     @AppStorage("siteOnboarded") private var onboarded = false
     @State private var greeting = UserDefaults.standard.bool(forKey: "siteOnboarded")
@@ -61,6 +64,10 @@ import SwiftUI
                 }
             }
             .environmentObject(store)
+            .environmentObject(premium)
+            .task { await premium.start() }
+            .onChange(of: phase) { p in if p == .active { Task { await premium.refresh() } } }
+            .onOpenURL { url in if SiteDriveConfig.clientID != nil { _ = GIDSignIn.sharedInstance.handle(url) } }
             .environment(\.locale, Locale(identifier: language))
             .tint(.green)
             .alert(SiteLabels.text(19, language), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
@@ -117,6 +124,7 @@ struct SiteHome: View {
                 NavigationLink { SiteSafetyView(defectsOnly: true) } label: { Label(t(390), systemImage: "exclamationmark.triangle") }
                 NavigationLink { SiteQualityView() } label: { Label(t(208) + " / " + t(376), systemImage: "checkmark.seal") }
                 NavigationLink { SiteDocumentsView() } label: { Label(t(255), systemImage: "folder") }
+                NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
             }
         }
         .navigationTitle(t(271))

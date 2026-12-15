@@ -161,6 +161,12 @@ import Foundation
         let roundTripLayout = try JSONDecoder().decode(SitePDFLayout.self, from: JSONEncoder().encode(pdfLayout))
         precondition(roundTripLayout == pdfLayout)
         pdfLayout.photoCount = 8; precondition(!pdfLayout.valid)
-        print("Site models, document integrity, report selection and PDF layout tests passed")
+        let objectFolder = try SiteDrivePolicy.objectFolder(client:"Customer",project:"House")
+        precondition(objectFolder=="Customer — House")
+        precondition(SiteDrivePolicy.rootName=="Tarkastus_PDF")
+        precondition(SiteDrivePolicy.isPDF(SiteDrivePolicy.fileName("Report",id:UUID())))
+        precondition(!SiteDrivePolicy.isPDF("draft-test.pdf") && !SiteDrivePolicy.isPDF("tarkastus-pending-test.pdf"))
+        precondition(!SiteDrivePolicy.folder("_sync") && !SiteDrivePolicy.folder("Private_Backups"))
+        print("Site models and Drive PDF exchange policy tests passed")
     }
 }
