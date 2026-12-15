@@ -24,6 +24,23 @@ jobs:
       - run: |
           swiftc TarkastusSite/Models/SiteBackup.swift TarkastusSite/Models/SiteDrivePolicy.swift TarkastusSite/Models/SitePDFLayout.swift TarkastusSite/Models/SiteReport.swift TarkastusSite/Models/SiteDocument.swift TarkastusSite/Models/SitePhoto.swift TarkastusSite/Models/SiteQuality.swift TarkastusSite/Models/SiteSafety.swift TarkastusSite/Models/SiteProcurement.swift TarkastusSite/Models/SiteFinance.swift TarkastusSite/Models/SitePlan.swift TarkastusSite/Models/SiteTime.swift TarkastusSite/Models/SiteArchive.swift tests/SiteTests.swift -o "$RUNNER_TEMP/site-tests"
           "$RUNNER_TEMP/site-tests"
+      - name: Validate generated XLSX archive and numeric cells
+        run: |
+          swiftc TarkastusSite/Models/SiteXLSX.swift tests/SiteXLSXTests.swift -o "$RUNNER_TEMP/site-xlsx-tests"
+          "$RUNNER_TEMP/site-xlsx-tests" "$RUNNER_TEMP/site-test.xlsx"
+          python3 - "$RUNNER_TEMP/site-test.xlsx" <<'PY'
+          import sys, zipfile, xml.etree.ElementTree as ET
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              assert len(z.namelist()) == 5
+              for name in z.namelist():
+                  ET.fromstring(z.read(name))
+              root = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+              ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+              assert root.find(".//s:c[@r='B2']/s:v", ns).text == "7.5"
+              assert root.find(".//s:c[@r='A3']/s:is/s:t", ns).text == "=1+1"
+              assert not root.findall(".//s:f", ns)
+          PY
       - run: brew install xcodegen
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SiteTimeView: View {
     @EnvironmentObject private var store: SiteStore
@@ -11,6 +12,13 @@ struct SiteTimeView: View {
     @State private var editingShift: SiteShift?
     @State private var stopping: SiteTimer?
     @State private var confirmGroup = false
+    @State private var exportDocument: SiteXLSXDocument?
+    @State private var exporting = false
+    private var exportTitle: String {
+        let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
+        let titles = ["Export XLSX","Vie XLSX","Exportera XLSX","Eksporter XLSX","Eksportér XLSX","Ekspordi XLSX","Eksportēt XLSX","Eksportuoti XLSX","Экспорт XLSX","Exporter XLSX","Exportar XLSX","Esporta XLSX","XLSX exportieren","Eksportuj XLSX","Exportar XLSX","Exportovat XLSX","Exportă XLSX","XLSX exportálása","Εξαγωγή XLSX","Exportovať XLSX","Експорт XLSX","Izvezi XLSX","Izvozi XLSX","Експорт XLSX","Flytja út XLSX"]
+        return titles[codes.firstIndex(of: language) ?? 0]
+    }
     private var book: SiteTimeBook { store.archive.timeBook ?? SiteTimeBook() }
     private var effectiveProject: UUID? { project ?? store.archive.activeProjectID ?? store.archive.projects.first?.id }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
@@ -78,6 +86,8 @@ struct SiteTimeView: View {
                 Text("Timers stop at 12 hours. When iOS suspends the app, the final time is saved on the next launch or return.").font(.caption)
             }
             Section(t(46)) {
+                Button { prepareXLSX() } label: { Label(exportTitle, systemImage: "tablecells") }
+                    .disabled(!store.available || effectiveProject == nil || !book.shifts.contains(where: { $0.projectID == effectiveProject }))
                 Button(t(330)) {
                     if let w = book.workers.first, let p = effectiveProject {
                         let end = Date()
@@ -95,6 +105,10 @@ struct SiteTimeView: View {
                 }
             }
         }.navigationTitle(t(43))
+            .fileExporter(isPresented: $exporting, document: exportDocument, contentType: SiteXLSXDocument.contentType, defaultFilename: "TarkastusSite_Time_" + SiteDate.key(Date())) { result in
+                if case .failure(let error) = result { store.error = error.localizedDescription }
+                exportDocument = nil
+            }
             .sheet(item: $editing) { SiteWorkerEditor(worker: $0) }
             .sheet(item: $editingShift) { SiteShiftEditor(shift: $0) }
             .confirmationDialog("Finish worker shift?", isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } })) {
@@ -110,6 +124,42 @@ struct SiteTimeView: View {
                     store.update { try $0.editTime { b in for id in ids { try b.stop(id, clock: clock) } } }
                 }
             }
+    }
+    private func prepareXLSX() {
+        guard let project = effectiveProject else { return }
+        do {
+            let headings = [t(44), t(54), t(6), t(47), t(48), t(49) + " (min)", t(51) + " (h)", t(107), t(21)]
+            var rows: [[SiteXLSX.Cell]] = [headings.map { .text($0) }]
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            for shift in book.shifts.filter({ $0.projectID == project }).sorted(by: { $0.start < $1.start }) {
+                guard shift.valid else { throw SiteDataError.invalid }
+                let worker = book.workers.first(where: { $0.id == shift.workerID })
+                rows.append([
+                    .text(worker?.name ?? ""), .text(worker?.employer ?? ""), .text(site(project)),
+                    .text(format.string(from: shift.start)), .text(format.string(from: shift.end)),
+                    .number(shift.breakSeconds / 60), .number(shift.worked / 3600),
+                    .text(shift.currency), .text(shift.notes)
+                ])
+            }
+            exportDocument = SiteXLSXDocument(data: try SiteXLSX.make(rows: rows))
+            exporting = true
+        } catch { store.error = error.localizedDescription }
+    }
+}
+
+private struct SiteXLSXDocument: FileDocument {
+    static let contentType = UTType(filenameExtension: "xlsx") ?? .data
+    static var readableContentTypes: [UTType] { [contentType] }
+    let data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw SiteDataError.invalid }
+        self.data = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
 struct SiteWorkerEditor: View {
