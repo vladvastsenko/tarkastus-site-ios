@@ -136,6 +136,18 @@ import Foundation
         precondition(photoBytes == Data([1, 2, 3]))
         try Data([3, 2, 1]).write(to: photoRoot.appendingPathComponent(photo.fileName))
         do { _ = try SitePhotoStore.read(photo, root: photoRoot); fatalError("Changed photo accepted") } catch {}
-        print("Site quality, archive and photo integrity tests passed")
+        let docRoot = folder.appendingPathComponent("pdf")
+        let bytes = Data("%PDF-1.7 test".utf8)
+        var planDoc = try SiteDocumentStore.persist(bytes, title: "Plan", project: project.id, kind: .plan, pages: 2, root: docRoot)
+        planDoc.addMark(page: 1, x: 0.2, y: 0.5)
+        planDoc.addMark(page: 0, x: 0.7, y: 0.9)
+        planDoc.marks.removeFirst()
+        planDoc.addMark(page: 0, x: 0.3, y: 0.5)
+        precondition(planDoc.valid && planDoc.marks.map(\.number) == [2,3])
+        let docURL = try SiteDocumentStore.verifiedURL(planDoc, root: docRoot)
+        precondition(try! Data(contentsOf: docURL) == bytes)
+        try Data("%PDF-1.7 fake".utf8).write(to: docURL)
+        do { _ = try SiteDocumentStore.verifiedURL(planDoc, root: docRoot); fatalError("Changed PDF accepted") } catch {}
+        print("Site quality, photo and plan archive integrity tests passed")
     }
 }

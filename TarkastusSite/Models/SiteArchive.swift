@@ -104,6 +104,7 @@ struct SiteArchive: Codable, Equatable {
     var procurement: SiteProcurement? = nil
     var safetyBook: SiteSafetyBook? = nil
     var qualityBook: SiteQualityBook? = nil
+    var documents: [SiteDocument]? = nil
     var activeProjectID: UUID? = nil
 
     static func upsert<T: SiteRecord>(_ record: T, in records: inout [T]) {
@@ -128,6 +129,19 @@ struct SiteArchive: Codable, Equatable {
         try procurement?.validate(projects: projectIDs)
         try safetyBook?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)), areas: plan?.areas ?? [])
         try qualityBook?.validate(projects: projectIDs)
+        let docs = documents ?? []
+        guard unique(docs), docs.allSatisfy({ doc in
+            doc.valid && projectIDs.contains(doc.projectID) && doc.marks.allSatisfy { mark in
+                (mark.taskID.map { id in plan?.tasks.contains { $0.id == id && $0.projectID == doc.projectID } ?? false } ?? true) &&
+                (mark.defectID.map { id in safetyBook?.defects.contains { $0.id == id && $0.projectID == doc.projectID } ?? false } ?? true) &&
+                (mark.areaID.map { id in plan?.areas.contains { $0.id == id && $0.projectID == doc.projectID } ?? false } ?? true)
+            }
+        }) else { throw SiteDataError.invalid }
+    }
+    mutating func saveDocument(_ doc: SiteDocument) {
+        var next = documents ?? []
+        Self.upsert(doc, in: &next)
+        documents = next
     }
     mutating func editQuality(_ edit: (inout SiteQualityBook) throws -> Void) rethrows {
         var next = qualityBook ?? SiteQualityBook()

@@ -116,6 +116,7 @@ struct SiteHome: View {
                 NavigationLink { SiteSafetyView(defectsOnly: false) } label: { Label(t(154), systemImage: "shield.checkered") }
                 NavigationLink { SiteSafetyView(defectsOnly: true) } label: { Label(t(390), systemImage: "exclamationmark.triangle") }
                 NavigationLink { SiteQualityView() } label: { Label(t(208) + " / " + t(376), systemImage: "checkmark.seal") }
+                NavigationLink { SiteDocumentsView() } label: { Label(t(255), systemImage: "folder") }
             }
         }
         .navigationTitle(t(271))
