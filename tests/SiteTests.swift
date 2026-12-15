@@ -166,6 +166,13 @@ import Foundation
         precondition(SiteDrivePolicy.rootName=="Tarkastus_PDF")
         precondition(SiteDrivePolicy.isPDF(SiteDrivePolicy.fileName("Report",id:UUID())))
         precondition(!SiteDrivePolicy.isPDF("draft-test.pdf") && !SiteDrivePolicy.isPDF("tarkastus-pending-test.pdf"))
+        // Cross-platform staging and draft names must never enter the finished PDF archive.
+        for name in ["TARKASTUS-PENDING-x.PDF", "tarkastus-pdf-upload-x.pdf", "TARKASTUS-PDF-UPLOAD-x.PDF", "DRAFT-TarkastusPro-x.pdf", "draft-test.pdf", " report.pdf", "report.pdf ", "bad\nname.pdf", ".pdf", "nested/report.pdf"] {
+            precondition(!SiteDrivePolicy.isPDF(name), "Unsafe shared PDF name: " + name)
+        }
+        for name in ["Report.PDF", "Отчёт.pdf", "Kohde 1.pdf", "Äänekoski.pdf"] {
+            precondition(SiteDrivePolicy.isPDF(name), "Valid shared PDF name: " + name)
+        }
         precondition(!SiteDrivePolicy.folder("_sync") && !SiteDrivePolicy.folder("Private_Backups"))
         let backupRoot=folder.appendingPathComponent("backup-source")
         var snapshot=state

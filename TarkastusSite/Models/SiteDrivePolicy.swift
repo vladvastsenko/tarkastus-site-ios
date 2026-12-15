@@ -2,8 +2,8 @@ import Foundation
 enum SiteDrivePolicy {
     static let rootName = "Tarkastus_PDF"
     static func isPDF(_ name:String)->Bool {
-        let n=name.lowercased()
-        return !n.hasPrefix(".") && !n.hasPrefix("tarkastus-pending-") && !n.hasPrefix("tarkastus-pdf-upload-") && !n.hasPrefix("draft-") &&
+        let n=name.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+        return name == name.trimmingCharacters(in:.whitespacesAndNewlines) && n.count > 4 && !n.hasPrefix(".") && !n.hasPrefix("tarkastus-pending-") && !n.hasPrefix("tarkastus-pdf-upload-") && !n.hasPrefix("draft-") &&
             !name.contains("/") && !name.contains("\\") && name.rangeOfCharacter(from:.controlCharacters)==nil &&
             n.hasSuffix(".pdf")
     }
