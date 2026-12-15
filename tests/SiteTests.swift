@@ -88,6 +88,25 @@ import Foundation
         precondition(procurement.balances(project: project.id).first?.quantity == 2)
         move.id = UUID(); procurement.moves.append(move)
         do { try procurement.validate(projects: [project.id]); fatalError("Negative stock accepted") } catch {}
-        print("Site models, timer, tasks, finance and stock tests passed")
+        var safety = SiteSafetyRound(projectID: project.id)
+        safety.participants = "Inspector"; safety.scope = "Site"; safety.date = "2026-12-15"
+        precondition(safety.score == nil && safety.valid)
+        safety.counts = [SiteSafetyCount(zone: "A", correct: 7, incorrect: 2)]
+        precondition(safety.score == Decimal(string: "77.8")!)
+        var finding = SiteSafetyFinding(zone: "A", description: "Unsafe opening", action: "Secure", responsible: "Worker", dueDate: "2026-12-15", immediateDanger: true)
+        safety.findings = [finding]
+        precondition(safety.valid)
+        finding.dueDate = "2026-12-16"; safety.findings = [finding]
+        precondition(!safety.valid)
+        finding.dueDate = safety.date; finding.closedDate = safety.date; safety.findings = [finding]
+        precondition(!safety.valid)
+        finding.closureNote = "Checked repair"; safety.findings = [finding]
+        precondition(safety.valid)
+        var defect = SiteDefect(projectID: project.id); defect.description = "Defect"; defect.areaID = entrance.id; defect.workerID = worker.id
+        let safetyBook = SiteSafetyBook(rounds: [safety], defects: [defect])
+        try safetyBook.validate(projects: [project.id], workers: [worker.id], areas: [building, entrance])
+        precondition(safetyBook.deadlines(safety.date).isEmpty)
+        do { try safetyBook.validate(projects: [project.id], workers: [worker.id], areas: []); fatalError("Missing area accepted") } catch {}
+        print("Site models, finance, procurement and safety tests passed")
     }
 }

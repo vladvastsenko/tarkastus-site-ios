@@ -89,6 +89,9 @@ struct SiteHome: View {
                 ForEach(store.archive.plan?.deadlines(SiteDate.key(Date())) ?? []) { task in
                     Label(task.title, systemImage: "checklist").font(.callout)
                 }
+                ForEach(Array((store.archive.safetyBook?.deadlines(SiteDate.key(Date())) ?? []).enumerated()), id: \.offset) { _, title in
+                    Label(title, systemImage: "exclamationmark.triangle").font(.callout)
+                }
                 SiteMonthCalendar()
             }
             Section(t(273)) {
@@ -107,6 +110,8 @@ struct SiteHome: View {
                 NavigationLink { SitePlanningView() } label: { Label(t(64), systemImage: "checklist") }
                 NavigationLink { SiteFinanceView() } label: { Label(t(129), systemImage: "chart.bar") }
                 NavigationLink { SiteProcurementView() } label: { Label(t(191), systemImage: "shippingbox") }
+                NavigationLink { SiteSafetyView(defectsOnly: false) } label: { Label(t(154), systemImage: "shield.checkered") }
+                NavigationLink { SiteSafetyView(defectsOnly: true) } label: { Label(t(390), systemImage: "exclamationmark.triangle") }
             }
         }
         .navigationTitle(t(271))

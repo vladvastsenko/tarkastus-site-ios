@@ -101,6 +101,7 @@ struct SiteArchive: Codable, Equatable {
     var plan: SitePlan? = nil
     var finance: SiteFinance? = nil
     var procurement: SiteProcurement? = nil
+    var safetyBook: SiteSafetyBook? = nil
     var activeProjectID: UUID? = nil
 
     static func upsert<T: SiteRecord>(_ record: T, in records: inout [T]) {
@@ -123,6 +124,12 @@ struct SiteArchive: Codable, Equatable {
         try plan?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)))
         try finance?.validate(projects: projectIDs)
         try procurement?.validate(projects: projectIDs)
+        try safetyBook?.validate(projects: projectIDs, workers: Set((timeBook?.workers ?? []).map(\.id)), areas: plan?.areas ?? [])
+    }
+    mutating func editSafety(_ edit: (inout SiteSafetyBook) throws -> Void) rethrows {
+        var next = safetyBook ?? SiteSafetyBook()
+        try edit(&next)
+        safetyBook = next
     }
     mutating func editProcurement(_ edit: (inout SiteProcurement) throws -> Void) rethrows {
         var next = procurement ?? SiteProcurement()
@@ -149,7 +156,7 @@ struct SiteArchive: Codable, Equatable {
         clients.removeAll { $0.id == id }
     }
     mutating func removeProject(_ id: UUID) throws {
-        guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false), !(plan?.areas.contains(where: { $0.projectID == id }) ?? false), !(plan?.tasks.contains(where: { $0.projectID == id }) ?? false), !(finance?.estimates.contains(where: { $0.projectID == id }) ?? false), !(finance?.entries.contains(where: { $0.projectID == id }) ?? false), !(procurement?.purchases.contains(where: { $0.projectID == id }) ?? false), !(procurement?.moves.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
+        guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false), !(plan?.areas.contains(where: { $0.projectID == id }) ?? false), !(plan?.tasks.contains(where: { $0.projectID == id }) ?? false), !(finance?.estimates.contains(where: { $0.projectID == id }) ?? false), !(finance?.entries.contains(where: { $0.projectID == id }) ?? false), !(procurement?.purchases.contains(where: { $0.projectID == id }) ?? false), !(procurement?.moves.contains(where: { $0.projectID == id }) ?? false), !(safetyBook?.rounds.contains(where: { $0.projectID == id }) ?? false), !(safetyBook?.defects.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
         projects.removeAll { $0.id == id }
         if activeProjectID == id { activeProjectID = nil }
     }
