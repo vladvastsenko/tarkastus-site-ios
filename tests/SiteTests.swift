@@ -167,6 +167,23 @@ import Foundation
         precondition(SiteDrivePolicy.isPDF(SiteDrivePolicy.fileName("Report",id:UUID())))
         precondition(!SiteDrivePolicy.isPDF("draft-test.pdf") && !SiteDrivePolicy.isPDF("tarkastus-pending-test.pdf"))
         precondition(!SiteDrivePolicy.folder("_sync") && !SiteDrivePolicy.folder("Private_Backups"))
-        print("Site models and Drive PDF exchange policy tests passed")
+        let backupRoot=folder.appendingPathComponent("backup-source")
+        var snapshot=state
+        let evidence=try SitePhotoStore.write(Data([7,8,9]),root:backupRoot.appendingPathComponent("photos"))
+        snapshot.diary[0].photos=[evidence]
+        let document=try SiteDocumentStore.persist(Data("%PDF-1.7 data".utf8),title:"Test",project:project.id,kind:.plan,pages:1,root:backupRoot.appendingPathComponent("pdf"))
+        snapshot.documents=[document]
+        let backupBytes=try SiteBackup.create(archive:snapshot,language:"ru",root:backupRoot)
+        let (decodedBackup,backupState)=try SiteBackup.read(backupBytes)
+        precondition(backupState==snapshot && decodedBackup.attachments.count==2)
+        let target=folder.appendingPathComponent("restore/state.json")
+        let (restoredBackup,restoredLanguage)=try SiteBackup.restore(backupBytes,current:SiteArchive(),file:target)
+        precondition(restoredBackup==snapshot && restoredLanguage=="ru")
+        let diskState=try SiteArchive.read(from:target)
+        precondition(diskState==snapshot)
+        do { _ = try SiteBackup.restore(backupBytes,current:snapshot,file:target);fatalError("Nonempty archive overwritten") }catch{}
+        let broken=SiteBackup(state:decodedBackup.state,checksum:decodedBackup.checksum,language:"ru",attachments:[])
+        do { _ = try SiteBackup.read(JSONEncoder().encode(broken));fatalError("Missing files accepted") }catch{}
+        print("Site models, Drive policy and private backup round-trip tests passed")
     }
 }

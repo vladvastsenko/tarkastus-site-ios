@@ -9,6 +9,15 @@ import GoogleSignIn
         do { archive = try SiteArchive.read(); available = true }
         catch { self.error = SiteDataError.unavailable.localizedDescription }
     }
+    func restoreBackup(_ data: Data) -> Bool {
+        guard available else { return false }
+        do {
+            let (next,language)=try SiteBackup.restore(data,current:archive)
+            archive=next
+            if SiteLabels.languages.contains(language) { UserDefaults.standard.set(language,forKey:"siteLanguage") }
+            return true
+        } catch { self.error=error.localizedDescription;return false }
+    }
     func reconcileTimers() {
         let clock = SiteClock.now
         guard archive.timeBook?.due(clock) == true else { return }

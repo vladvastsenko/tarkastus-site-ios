@@ -51,6 +51,7 @@ struct SiteDriveView: View {
                     Text("Only the selected saved PDF is sent. No editable records or personal backups are shared.").font(.caption)
                 }
             }
+            NavigationLink(SiteLabels.text(371, UserDefaults.standard.string(forKey:"siteLanguage") ?? "en")) { SiteBackupView(driveClient: enabled && !email.isEmpty ? { try await client() } : nil) }
             if busy {ProgressView()}
             if !notice.isEmpty {Text(notice).font(.caption)}
         }.navigationTitle("Google Drive").disabled(busy)
