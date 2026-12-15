@@ -129,6 +129,7 @@ struct SiteDocumentsView: View {
             }
             if let project {
                 Section(t(255)) {
+                    NavigationLink { SiteReportView(projectID: project) } label: { Label(t(38), systemImage: "doc.text") }
                     Button { importProject = project; importKind = .plan; importing = true } label: { Label("Import plan (PDF / image)", systemImage: "map") }.disabled(!store.available)
                     Button { importProject = project; importKind = .document; importing = true } label: { Label("Import PDF", systemImage: "doc.badge.plus") }.disabled(!store.available)
                     ForEach((store.archive.documents ?? []).filter { $0.projectID == project }.sorted { $0.createdAt > $1.createdAt }) { doc in

@@ -1,0 +1,190 @@
+import Foundation
+
+enum SiteReportKind: String, CaseIterable {
+    case diary, time, tasks, finance, estimates, purchases, stock, safety, defects, handover, warranty, checklists, meetings
+    var label: Int {
+        switch self {
+        case .diary: return 3
+        case .time: return 43
+        case .tasks: return 64
+        case .finance: return 129
+        case .estimates: return 105
+        case .purchases: return 191
+        case .stock: return 382
+        case .safety: return 154
+        case .defects: return 390
+        case .handover: return 208
+        case .warranty: return 218
+        case .checklists: return 376
+        case .meetings: return -1
+        }
+    }
+    func title(language: String, label: (Int) -> String) -> String {
+        if self == .meetings { return language == "fi" ? "Kokouspöytäkirjat" : language == "ru" ? "Протоколы совещаний" : "Meeting minutes" }
+        return label(self.label)
+    }
+}
+struct SiteReportContent {
+    struct Photos {
+        var title: String
+        var items: [SitePhoto]
+    }
+    var title: String
+    var lines: [String] = []
+    var photos: [Photos] = []
+}
+enum SiteReportBuilder {
+    static func build(_ kind: SiteReportKind, archive: SiteArchive, projectID: UUID, language: String, currency: String,
+                      from: String = "", to: String = "", includePhotos: Bool = true, includeProfile: Bool = false,
+                      label: (Int) -> String) throws -> SiteReportContent {
+        guard let project = archive.projects.first(where: { $0.id == projectID }),
+              (from.isEmpty || SiteDate.valid(from)), (to.isEmpty || SiteDate.valid(to)),
+              (from.isEmpty || to.isEmpty || from <= to), SiteMoney.currencies.contains(currency) else { throw SiteDataError.invalid }
+        let title = kind.title(language: language, label: label)
+        var content = SiteReportContent(title: title)
+        func add(_ value: String) { if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { content.lines.append(value) } }
+        func field(_ key: Int, _ value: String) { if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { add(label(key) + ": " + value) } }
+        func money(_ n: Decimal) -> String { SiteMoney.display(n, currency) }
+        func number(_ n: Decimal) -> String { NSDecimalNumber(decimal: n).stringValue }
+        func inPeriod(_ day: String) -> Bool { (from.isEmpty || day >= from) && (to.isEmpty || day <= to) }
+        func worker(_ id: UUID?) -> String { archive.timeBook?.workers.first(where: { $0.id == id })?.name ?? "" }
+        func evidence(_ list: [SitePhoto]?, _ name: String) {
+            guard includePhotos, let items = list, !items.isEmpty else { return }
+            let n = content.photos.count + 1
+            content.photos.append(.init(title: "#\(n) " + name, items: items))
+            add(label(33) + " #\(n): " + name)
+            for (i,p) in items.enumerated() { if !p.caption.isEmpty { add("\(n).\(i+1) " + p.caption) } }
+        }
+        func correction(_ c: SiteCorrection, context: String) {
+            field(157, c.location); field(177, c.description); field(178, c.action); field(31, c.responsible)
+            field(179, c.dueDate); field(66, c.closedDate.isEmpty ? label(183) : label(70))
+            field(181, c.closedDate); field(215, c.verifiedBy); field(182, c.closureNote)
+            evidence(c.beforePhotos, context + " · " + c.location + " · " + label(187))
+            evidence(c.afterPhotos, context + " · " + c.location + " · " + label(188))
+        }
+        add(title)
+        field(6, project.name)
+        add([project.street, project.city].filter { !$0.isEmpty }.joined(separator: ", "))
+        field(5, archive.clients.first(where: { $0.id == project.clientID })?.name ?? "")
+        if includeProfile {
+            let p = archive.profile
+            field(331, [p.firstName,p.lastName].filter { !$0.isEmpty }.joined(separator: " "))
+            field(334, p.role); add(p.company); add(p.businessID); add(p.address); add(p.phone); add(p.email)
+        }
+        if kind == .diary || kind == .time {
+            field(39, from); field(40, to)
+        }
+        var records = 0
+        switch kind {
+        case .diary:
+            for d in archive.diary.filter({ $0.projectID == projectID && inPeriod($0.date) }).sorted(by: { $0.date < $1.date }) {
+                records += 1; add("\n" + d.date); field(25,d.weather)
+                field(26,d.workerCount.map(String.init) ?? ""); field(31,d.responsible); field(27,d.workPerformed)
+                field(28,d.deliveries); field(29,d.interruptions); field(30,d.safety); field(21,d.notes)
+                evidence(d.photos, d.date)
+            }
+        case .time:
+            let shifts = (archive.timeBook?.shifts ?? []).filter { $0.projectID == projectID && inPeriod(SiteDate.key($0.start)) }.sorted { $0.start < $1.start }
+            records = shifts.count
+            let f = DateFormatter(); f.locale = Locale(identifier: language); f.dateStyle = .medium; f.timeStyle = .short
+            for s in shifts {
+                add("\n" + worker(s.workerID)); field(47,f.string(from:s.start)); field(48,f.string(from:s.end))
+                field(49,SiteTimeBook.time(s.breakSeconds)); field(51,SiteTimeBook.time(s.worked)); field(21,s.notes)
+            }
+            field(63, SiteTimeBook.time(shifts.reduce(0) { $0+$1.worked }))
+        case .tasks:
+            for s in (archive.plan?.tasks ?? []).filter({ $0.projectID == projectID }).sorted(by: { $0.startDate < $1.startDate }) {
+                records += 1; add("\n" + s.title); field(73,s.startDate); field(74,s.endDate); field(66,label(s.status.label)); field(80,String(s.progress)+"%")
+                field(31,worker(s.workerID)); if let id=s.areaID { field(157,archive.plan?.path(id) ?? "") }
+                field(76,s.resources); field(77,s.materials); field(78,s.risks); field(79,s.quality); field(21,s.notes)
+                field(84,s.predecessorIDs.compactMap { id in archive.plan?.tasks.first(where: { $0.id == id })?.title }.joined(separator: ", "))
+                if archive.plan?.conflict(s) == true { add(label(85)) }
+            }
+        case .finance:
+            let finance = archive.finance ?? SiteFinance()
+            let entries = finance.entries.filter { $0.projectID == projectID && $0.currency == currency }.sorted { $0.date < $1.date }
+            records = entries.count
+            let b = finance.balance(project: projectID, currency: currency)
+            field(130,money(b.income.net)); field(131,money(b.expense.net)); field(132,money(b.net)); field(133,money(b.gross)); add(label(142))
+            for e in entries {
+                add("\n" + e.date + " · " + e.description); field(66,label(e.direction.label)); field(110,label(e.category.label))
+                field(143,e.counterparty); field(144,e.reference); field(100,money(SiteMoney.decimal(e.net) ?? 0)); field(101,money(SiteMoney.decimal(e.vat) ?? 0))
+                evidence(e.receipts,e.description)
+            }
+        case .estimates:
+            for e in (archive.finance?.estimates ?? []).filter({ $0.projectID == projectID && $0.currency == currency }) {
+                records += 1; add("\n" + e.title); field(13,e.date); field(108,e.validUntil); field(109,e.terms)
+                for l in e.lines {
+                    add(l.description); field(110,label(l.category.label)); field(95,l.quantity+" "+l.unit); field(97,l.unitCost); field(98,l.markup); field(99,l.vat)
+                    if let a=l.amounts(currency) { field(102,money(a.gross)) }
+                }
+                field(97,money(e.total.cost)); field(100,money(e.total.net)); field(101,money(e.total.vat)); field(102,money(e.total.gross)); field(103,money(e.total.profit))
+            }
+        case .purchases:
+            let procurement = archive.procurement ?? SiteProcurement()
+            for p in procurement.purchases.filter({ $0.projectID == projectID && $0.currency == currency }) {
+                records += 1; add("\n" + p.description); field(192,procurement.suppliers.first(where: { $0.id == p.supplierID })?.name ?? "")
+                field(13,p.date); field(203,p.expectedDate); field(66,label(p.status.label)); field(95,p.quantity+" "+p.unit); field(202,number(p.remaining)+" "+p.unit)
+                if let a=p.amounts { field(102,money(a.gross)) }
+                field(204,p.reference); field(21,p.notes)
+                for d in p.deliveries { add(d.date); field(198,d.accepted); field(199,d.rejected); field(204,d.reference); field(205,d.receivedBy); field(21,d.notes) }
+            }
+            add(label(206))
+        case .stock:
+            let p = archive.procurement ?? SiteProcurement()
+            for b in p.balances(project: projectID) { records += 1; add(b.key.material+" · "+number(b.quantity)+" "+b.key.unit) }
+            for m in p.moves.filter({ $0.projectID == projectID }).sorted(by: { $0.date < $1.date }) {
+                add(m.date+" · "+m.material+" · "+(m.receipt ? "+" : "−")+m.quantity+" "+m.unit); field(21,m.notes)
+            }
+        case .safety:
+            for r in (archive.safetyBook?.rounds ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+r.date+" · "+r.method.rawValue); field(175,r.participants); field(176,r.scope); field(21,r.notes)
+                field(158,String(r.correct)); field(159,String(r.incorrect)); field(160,r.score.map { number($0)+"%" } ?? "—")
+                for c in r.counts { add(c.zone+" · "+label(r.method.label(c.category))+" · "+String(c.correct)+" / "+String(c.incorrect)) }
+                for f in r.findings {
+                    field(110,label(r.method.label(f.category))); field(157,f.zone); field(177,f.description); field(178,f.action); field(31,f.responsible)
+                    if f.immediateDanger { add(label(180)) }
+                    field(179,f.dueDate); field(181,f.closedDate); field(182,f.closureNote)
+                    evidence(f.beforePhotos,f.zone+" · "+label(187)); evidence(f.afterPhotos,f.zone+" · "+label(188))
+                }
+            }
+            add(label(185))
+        case .defects:
+            for d in (archive.safetyBook?.defects ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+d.date+" · "+label(d.kind.label)); field(157,d.location)
+                if let id=d.areaID { field(157,archive.plan?.path(id) ?? "") }
+                field(177,d.description); field(178,d.action); field(31,worker(d.workerID)); field(179,d.dueDate); field(181,d.closedDate); field(215,d.verifiedBy); field(182,d.closureNote)
+                evidence(d.photos,d.description)
+            }
+        case .handover:
+            for h in (archive.qualityBook?.handovers ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+h.title); field(13,h.date); field(175,h.participants); field(176,h.scope); field(21,h.notes)
+                field(66,label(h.decision.label)); field(121,h.decisionDate); field(122,h.decidedBy); field(123,h.reference)
+                for c in h.defects {
+                    if h.decision != .draft { field(216,h.openAtDecision.contains(c.id) ? label(183) : label(70)) }
+                    correction(c,context:h.title)
+                }
+            }
+        case .warranty:
+            for w in (archive.qualityBook?.warranties ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+w.title); field(176,w.scope); field(223,w.provider); field(123,w.reference); field(73,w.startDate); field(74,w.endDate); field(21,w.notes)
+                for e in w.events { add(e.date+" · "+label(e.kind.label)); correction(e.correction,context:w.title) }
+            }
+            add(label(228))
+        case .checklists:
+            for c in (archive.qualityBook?.checklists ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+c.title+" · "+c.date); field(70,"\(c.checks.filter{$0}.count)/\(c.items.count)")
+                for i in c.items.indices { add("\(i+1). "+c.items[i]+" — "+label(c.checks[i] ? 70 : 381)) }
+                field(21,c.notes)
+            }
+        case .meetings:
+            for m in (archive.qualityBook?.meetings ?? []).filter({ $0.projectID == projectID }) {
+                records += 1; add("\n"+m.title+" · "+m.date); field(175,m.participants)
+                add((language=="fi" ? "Asialista" : language=="ru" ? "Повестка" : "Agenda")+": "+m.agenda)
+                add((language=="fi" ? "Päätökset" : language=="ru" ? "Решения" : "Decisions")+": "+m.decisions); field(21,m.notes)
+            }
+        }
+        guard records > 0 else { throw SiteDataError.invalid }
+        return content
+    }
+}

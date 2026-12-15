@@ -148,6 +148,11 @@ import Foundation
         precondition(try! Data(contentsOf: docURL) == bytes)
         try Data("%PDF-1.7 fake".utf8).write(to: docURL)
         do { _ = try SiteDocumentStore.verifiedURL(planDoc, root: docRoot); fatalError("Changed PDF accepted") } catch {}
-        print("Site quality, photo and plan archive integrity tests passed")
+        var reportArchive = state
+        reportArchive.diary = [SiteDiary(projectID: project.id, date: "2026-12-15", workPerformed: "Installed door")]
+        let report = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-15", to: "2026-12-15") { String($0) }
+        precondition(report.lines.contains(where: { $0.contains("Installed door") }))
+        do { _ = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-16") { String($0) }; fatalError("Empty report accepted") } catch {}
+        print("Site models, document integrity and report selection tests passed")
     }
 }
