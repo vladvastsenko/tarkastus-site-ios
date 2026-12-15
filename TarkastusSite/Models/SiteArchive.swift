@@ -97,6 +97,7 @@ struct SiteArchive: Codable, Equatable {
     var diary: [SiteDiary] = []
     var events: [SiteEvent] = []
     var profile = SiteProfile()
+    var timeBook: SiteTimeBook? = nil
     var activeProjectID: UUID? = nil
 
     static func upsert<T: SiteRecord>(_ record: T, in records: inout [T]) {
@@ -115,13 +116,19 @@ struct SiteArchive: Codable, Equatable {
               diary.allSatisfy({ projectIDs.contains($0.projectID) && SiteDate.valid($0.date) && ($0.workerCount.map { $0 >= 0 } ?? true) }),
               events.count <= 1000, events.allSatisfy({ filled($0.title) && $0.title.count <= 200 && $0.notes.count <= 2000 && SiteDate.valid($0.date) && (0..<1440).contains($0.minute) && ($0.reminderMinutes.map { (0...43200).contains($0) } ?? true) }),
               activeProjectID.map({ projectIDs.contains($0) }) ?? true else { throw SiteDataError.invalid }
+        try timeBook?.validate(projects: projectIDs)
+    }
+    mutating func editTime(_ edit: (inout SiteTimeBook) throws -> Void) rethrows {
+        var next = timeBook ?? SiteTimeBook()
+        try edit(&next)
+        timeBook = next
     }
     mutating func removeClient(_ id: UUID) throws {
         guard !projects.contains(where: { $0.clientID == id }) else { throw SiteDataError.referenced }
         clients.removeAll { $0.id == id }
     }
     mutating func removeProject(_ id: UUID) throws {
-        guard !diary.contains(where: { $0.projectID == id }) else { throw SiteDataError.referenced }
+        guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
         projects.removeAll { $0.id == id }
         if activeProjectID == id { activeProjectID = nil }
     }

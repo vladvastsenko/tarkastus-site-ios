@@ -8,6 +8,11 @@ import SwiftUI
         do { archive = try SiteArchive.read(); available = true }
         catch { self.error = SiteDataError.unavailable.localizedDescription }
     }
+    func reconcileTimers() {
+        let clock = SiteClock.now
+        guard archive.timeBook?.due(clock) == true else { return }
+        update { try $0.editTime { try $0.reconcile(clock) } }
+    }
     @discardableResult func update(_ edit: (inout SiteArchive) throws -> Void) -> Bool {
         guard available else { error = SiteDataError.unavailable.localizedDescription; return false }
         do {
@@ -46,6 +51,13 @@ import SwiftUI
                     }
                 } else {
                     NavigationStack { SiteHome() }
+                }
+            }
+            .task {
+                store.reconcileTimers()
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    if !Task.isCancelled { store.reconcileTimers() }
                 }
             }
             .environmentObject(store)
@@ -88,6 +100,7 @@ struct SiteHome: View {
                 NavigationLink { SiteClientsView() } label: { Label(t(1), systemImage: "person.2") }
                 NavigationLink { SiteProjectsView() } label: { Label(t(2), systemImage: "building.2") }
                 NavigationLink { SiteDiaryList() } label: { Label(t(3), systemImage: "book.closed") }
+                NavigationLink { SiteTimeView() } label: { Label(t(43), systemImage: "clock") }
             }
         }
         .navigationTitle(t(271))

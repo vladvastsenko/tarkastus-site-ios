@@ -23,6 +23,28 @@ import Foundation
         do { try state.removeProject(project.id); fatalError("Referenced project deleted") } catch {}
         try Data("invalid archive".utf8).write(to: file)
         do { _ = try SiteArchive.read(from: file); fatalError("Corruption ignored") } catch {}
-        print("Site archive, IDs, references, civil dates and events passed")
+        var book = SiteTimeBook()
+        var worker = SiteWorker(); worker.name = "Worker"; worker.hourlyRate = "20,50"
+        var second = SiteWorker(); second.name = "Second"
+        book.workers = [worker, second]
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func clock(_ offset: Double) -> SiteClock { SiteClock(wall: start.addingTimeInterval(offset), uptime: 100 + offset) }
+        try book.start([worker.id], project: project.id, clock: clock(0))
+        let id = book.timers[0].id
+        try book.pause(id, clock: clock(3600))
+        try book.pause(id, clock: clock(5400))
+        try book.start([second.id], project: project.id, clock: clock(5400))
+        let decodedBook = try JSONDecoder().decode(SiteTimeBook.self, from: JSONEncoder().encode(book))
+        precondition(decodedBook == book)
+        try book.stop(id, clock: clock(7200))
+        precondition(book.shifts[0].worked == 5400 && book.timers.count == 1)
+        try book.reconcile(clock(60000))
+        precondition(book.timers.isEmpty && book.shifts[1].autoStopped && book.shifts[1].worked == 43200)
+        try book.validate(projects: [project.id])
+        do { try book.removeWorker(worker.id); fatalError("Referenced worker deleted") } catch {}
+        var overlapping = book.shifts[0]; overlapping.id = UUID()
+        book.shifts.append(overlapping)
+        do { try book.validate(projects: [project.id]); fatalError("Overlap accepted") } catch {}
+        print("Site archive, dates, workers and timer persistence tests passed")
     }
 }
