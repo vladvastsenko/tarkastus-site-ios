@@ -73,9 +73,35 @@ enum SiteDocumentStore {
         guard data.count == doc.bytes, SitePhotoStore.hash(data) == doc.digest else { throw SiteDataError.invalid }
         return url
     }
+    // Export with the display title, never the private UUID storage name.
+    // Unique temporary directory preserves immutable archive bytes and avoids collisions.
+    static func shareURL(_ doc: SiteDocument, root: URL = directory, temporary: URL = FileManager.default.temporaryDirectory) throws -> URL {
+        let source = try verifiedURL(doc, root: root)
+        let data = try checkedData(source)
+        guard data.count == doc.bytes, SitePhotoStore.hash(data) == doc.digest else { throw SiteDataError.invalid }
+        let folder = temporary.appendingPathComponent("TarkastusSite-share-"+UUID().uuidString,isDirectory:true)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false)
+        let raw = doc.title.lowercased().hasSuffix(".pdf") ? String(doc.title.dropLast(4)) : doc.title
+        var name=safeName(raw)
+        if name.lowercased().hasPrefix("draft-") || name.lowercased().hasPrefix("tarkastus-pending-") || name.lowercased().hasPrefix("tarkastus-pdf-upload-") {name="PDF_"+name}
+        let target=folder.appendingPathComponent(name+".pdf")
+        do {try data.write(to:target,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication]);return target}
+        catch {try? FileManager.default.removeItem(at:folder);throw error}
+    }
+    static func reportName(site:String,detail:String,title:String,date:String)->String {
+        var seen=Set<String>()
+        return safeName([site,detail,title,date].map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{
+            !$0.isEmpty && seen.insert($0.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:Locale(identifier:"en_US_POSIX"))).inserted
+        }.joined(separator:"_"))
+    }
     static func safeName(_ raw: String) -> String {
         let value = raw.components(separatedBy: CharacterSet(charactersIn: "/\\:?*<>|\"").union(.controlCharacters)).joined(separator: "_").trimmingCharacters(in: .whitespacesAndNewlines)
-        let clean = String(value.prefix(100)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        var stem = ""
+        for character in value {
+            if stem.utf8.count + String(character).utf8.count > 180 { break }
+            stem.append(character)
+        }
+        let clean = stem.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         return clean.isEmpty ? "TarkastusSite" : clean
     }
 }

@@ -194,7 +194,7 @@ struct SiteDocumentEditor: View {
                     ToolbarItem(placement: .confirmationAction) { Button(t(14)) { if store.update({ $0.saveDocument(item) }) { dismiss() } }.disabled(!item.valid) }
                 }
                 .task {
-                    do { pdf = try SitePDF.open(item); shareURL = try SiteDocumentStore.verifiedURL(item) }
+                    do { pdf = try SitePDF.open(item); shareURL = try SiteDocumentStore.shareURL(item) }
                     catch { store.error = error.localizedDescription }
                 }
                 .onChange(of: item) { _ in shareURL = nil }
@@ -243,7 +243,7 @@ struct SiteDocumentEditor: View {
             let projectName = store.archive.projects.first(where: { $0.id == item.projectID })?.name ?? ""
             let name = SiteDocumentStore.safeName(projectName + "_" + item.title + "_marked")
             let copy = try SiteDocumentStore.persist(data, title: name, project: item.projectID, kind: .report, pages: item.pageCount)
-            if store.update({ $0.saveDocument(copy) }) { shareURL = try SiteDocumentStore.verifiedURL(copy) }
+            if store.update({ $0.saveDocument(copy) }) { shareURL = try SiteDocumentStore.shareURL(copy) }
         } catch { store.error = error.localizedDescription }
     }
 }

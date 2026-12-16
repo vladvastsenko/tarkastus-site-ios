@@ -7,11 +7,11 @@ enum SitePDFField: String, Codable, CaseIterable {
         case .firstName: return text(322)
         case .lastName: return text(323)
         case .role: return text(334)
-        case .phone: return language == "fi" ? "Puhelin" : language == "ru" ? "Телефон" : "Phone"
+        case .phone: return SitePDFWords.text(0,language)
         case .email: return text(358)
-        case .company: return language == "fi" ? "Yritys" : language == "ru" ? "Компания" : "Company"
-        case .businessID: return language == "fi" ? "Y-tunnus" : language == "ru" ? "Регистрационный код" : "Business ID"
-        case .address: return language == "fi" ? "Virallinen osoite" : language == "ru" ? "Юридический адрес" : "Legal address"
+        case .company: return SitePDFWords.text(1,language)
+        case .businessID: return SitePDFWords.text(2,language)
+        case .address: return SitePDFWords.text(3,language)
         case .uiLanguage: return text(22)
         case .header: return text(337)
         case .footer: return text(338)
@@ -57,4 +57,36 @@ struct SitePDFLayout: Codable, Equatable {
         header.count <= 1000 && footer.count <= 1000 && Self.photoCounts.contains(photoCount) && [50,70,85,100].contains(photoQuality) &&
         SitePhoto.validList(logo) && (logo?.count ?? 0) <= 1 && (signature?.valid ?? true)
     }
+}
+
+enum SitePDFWords {
+    static let rows:[String:[String]] = [
+"en": ["Phone","Company","Business ID","Legal address","Meeting minutes","Agenda","Decisions"],
+"fi": ["Puhelin","Yritys","Y-tunnus","Virallinen osoite","Kokouspöytäkirjat","Asialista","Päätökset"],
+"ru": ["Телефон","Компания","Регистрационный код","Юридический адрес","Протоколы совещаний","Повестка","Решения"],
+"sv": ["Telefon","Företag","Organisationsnummer","Juridisk adress","Mötesprotokoll","Dagordning","Beslut"],
+"nb": ["Telefon","Firma","Organisasjonsnummer","Forretningsadresse","Møtereferater","Dagsorden","Beslutninger"],
+"da": ["Telefon","Virksomhed","CVR-nummer","Registreret adresse","Mødereferater","Dagsorden","Beslutninger"],
+"et": ["Telefon","Ettevõte","Registrikood","Juriidiline aadress","Koosolekuprotokollid","Päevakord","Otsused"],
+"lv": ["Tālrunis","Uzņēmums","Reģistrācijas numurs","Juridiskā adrese","Sanāksmju protokoli","Darba kārtība","Lēmumi"],
+"lt": ["Telefonas","Įmonė","Įmonės kodas","Juridinis adresas","Susirinkimų protokolai","Darbotvarkė","Sprendimai"],
+"de": ["Telefon","Unternehmen","Registernummer","Geschäftsanschrift","Besprechungsprotokolle","Tagesordnung","Beschlüsse"],
+"fr": ["Téléphone","Entreprise","Numéro d’immatriculation","Adresse légale","Comptes rendus de réunion","Ordre du jour","Décisions"],
+"es": ["Teléfono","Empresa","Número de registro","Domicilio social","Actas de reuniones","Orden del día","Decisiones"],
+"it": ["Telefono","Azienda","Numero di registrazione","Sede legale","Verbali delle riunioni","Ordine del giorno","Decisioni"],
+"pl": ["Telefon","Firma","Numer rejestrowy","Adres siedziby","Protokoły spotkań","Porządek obrad","Decyzje"],
+"nl": ["Telefoon","Bedrijf","Registratienummer","Statutaire adres","Vergaderverslagen","Agenda","Besluiten"],
+"pt": ["Telefone","Empresa","Número de registo","Sede legal","Atas de reuniões","Ordem de trabalhos","Decisões"],
+"cs": ["Telefon","Společnost","Identifikační číslo","Sídlo společnosti","Zápisy z jednání","Program jednání","Rozhodnutí"],
+"sk": ["Telefón","Spoločnosť","Identifikačné číslo","Sídlo spoločnosti","Zápisnice zo stretnutí","Program rokovania","Rozhodnutia"],
+"hu": ["Telefon","Vállalat","Cégjegyzékszám","Székhely","Értekezleti jegyzőkönyvek","Napirend","Döntések"],
+"ro": ["Telefon","Companie","Număr de înregistrare","Sediu social","Procese-verbale ale ședințelor","Ordinea de zi","Decizii"],
+"bg": ["Телефон","Фирма","Регистрационен номер","Юридически адрес","Протоколи от срещи","Дневен ред","Решения"],
+"hr": ["Telefon","Tvrtka","Registracijski broj","Sjedište tvrtke","Zapisnici sastanaka","Dnevni red","Odluke"],
+"sl": ["Telefon","Podjetje","Registrska številka","Sedež podjetja","Zapisniki sestankov","Dnevni red","Sklepi"],
+"el": ["Τηλέφωνο","Εταιρεία","Αριθμός μητρώου","Νομική έδρα","Πρακτικά συναντήσεων","Ημερήσια διάταξη","Αποφάσεις"],
+"uk": ["Телефон","Компанія","Реєстраційний код","Юридична адреса","Протоколи нарад","Порядок денний","Рішення"],
+"is": ["Sími","Fyrirtæki","Skráningarnúmer","Lögheimili fyrirtækis","Fundargerðir","Dagskrá","Ákvarðanir"]
+    ]
+    static func text(_ i:Int,_ l:String)->String { (rows[l] ?? rows["en"]!)[i] }
 }

@@ -20,7 +20,7 @@ enum SiteReportKind: String, CaseIterable {
         }
     }
     func title(language: String, label: (Int) -> String) -> String {
-        if self == .meetings { return language == "fi" ? "Kokouspöytäkirjat" : language == "ru" ? "Протоколы совещаний" : "Meeting minutes" }
+        if self == .meetings { return SitePDFWords.text(4,language) }
         return label(self.label)
     }
 }
@@ -182,8 +182,8 @@ enum SiteReportBuilder {
         case .meetings:
             for m in (archive.qualityBook?.meetings ?? []).filter({ $0.projectID == projectID }) {
                 records += 1; add("\n"+m.title+" · "+m.date); field(175,m.participants)
-                add((language=="fi" ? "Asialista" : language=="ru" ? "Повестка" : "Agenda")+": "+m.agenda)
-                add((language=="fi" ? "Päätökset" : language=="ru" ? "Решения" : "Decisions")+": "+m.decisions); field(21,m.notes)
+                add(SitePDFWords.text(5,language)+": "+m.agenda)
+                add(SitePDFWords.text(6,language)+": "+m.decisions); field(21,m.notes)
             }
         }
         guard records > 0 else { throw SiteDataError.invalid }
