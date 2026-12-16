@@ -279,10 +279,10 @@ struct SiteBarcodeField: View {
             .textInputAutocapitalization(.never).autocorrectionDisabled()
         HStack {
             PhotosPicker(selection: $image, matching: .images) {
-                Label(SiteLabels.text(288, language), systemImage: "barcode.viewfinder")
+                Label(SiteLabels.text(286, language), systemImage: "barcode.viewfinder")
             }.disabled(busy)
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button { camera = true } label: { Label(SiteLabels.text(287, language), systemImage: "camera") }.disabled(busy)
+                Button { camera = true } label: { Label(SiteLabels.text(285, language), systemImage: "camera") }.disabled(busy)
             }
         }.buttonStyle(.borderless)
         if busy { ProgressView() }

@@ -115,6 +115,8 @@ struct SiteFinanceEntryEditor: View {
                     NavigationStack {
                         Form {
                             Section {
+                                Text(t(146)).font(.caption)
+                                if let currency = receiptSuggestion.currency, currency != entry.currency { Text(t(149)).foregroundStyle(.orange).font(.caption) }
                                 if let date = receiptSuggestion.date { LabeledContent(t(13), value: date) }
                                 if let currency = receiptSuggestion.currency { LabeledContent(t(107), value: currency) }
                                 if let gross = receiptSuggestion.gross { LabeledContent(t(102), value: gross) }
