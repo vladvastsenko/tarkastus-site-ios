@@ -13,18 +13,23 @@ struct SitePhotoField: View {
     @State private var busy = false
     @State private var notice: String?
     @State private var removing: UUID?
+    @State private var editingMarks: SitePhoto?
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t(label)).font(.headline)
             ForEach(photos ?? []) { item in
                 VStack(alignment: .leading) {
-                    if let data = try? SitePhotoStore.read(item), let image = UIImage(data: data) {
+                    if let image = try? SitePhotoMarkup.image(item) {
                         NavigationLink {
                             ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() }
                                 .navigationTitle(item.caption.isEmpty ? t(33) : item.caption)
                         } label: { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 140) }
                     } else { Label(t(19), systemImage: "exclamationmark.triangle").foregroundStyle(.secondary) }
+                    if !locked && label != 336 {
+                        Button { editingMarks = item } label: { Label(t(288), systemImage: "pencil.tip") }
+                            .buttonStyle(.borderless).disabled(busy)
+                    }
                     TextField(t(21), text: Binding(get: { photos?.first(where: { $0.id == item.id })?.caption ?? "" }, set: { value in
                         var next = photos ?? []
                         if let i = next.firstIndex(where: { $0.id == item.id }) { next[i].caption = String(value.prefix(1000)); photos = next }
@@ -34,10 +39,10 @@ struct SitePhotoField: View {
             }
             if !locked {
                 HStack {
-                    PhotosPicker(selection: $picked, matching: .images) { Label(t(288), systemImage: "photo.on.rectangle") }
+                    PhotosPicker(selection: $picked, matching: .images) { Label(t(286), systemImage: "photo.on.rectangle") }
                         .disabled(busy || (photos?.count ?? 0) >= 20)
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button { camera = true } label: { Label(t(287), systemImage: "camera") }
+                        Button { camera = true } label: { Label(t(285), systemImage: "camera") }
                             .disabled(busy || (photos?.count ?? 0) >= 20)
                     }
                 }.buttonStyle(.borderless)
@@ -60,6 +65,16 @@ struct SitePhotoField: View {
                       ] as CFDictionary) else { throw SiteDataError.invalid }
                 try append(UIImage(cgImage: image))
             } catch { if !Task.isCancelled { notice = error.localizedDescription } }
+        }
+        .sheet(item: $editingMarks) { item in
+            SitePhotoMarkupEditor(photo: item) { marks in
+                guard !locked, SitePhotoMark.validList(marks) else { return false }
+                var next = photos ?? []
+                guard let i = next.firstIndex(where: { $0.id == item.id && $0.digest == item.digest }) else { return false }
+                next[i].marks = marks.isEmpty ? nil : marks
+                photos = next
+                return true
+            }
         }
         .sheet(isPresented: $camera) {
             SiteCamera { image in

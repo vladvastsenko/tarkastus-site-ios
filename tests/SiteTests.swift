@@ -142,6 +142,15 @@ import Foundation
         let photoRoot = folder.appendingPathComponent("photos")
         let photo = try SitePhotoStore.write(Data([1, 2, 3]), root: photoRoot)
         precondition(SitePhoto.validList([photo]) && !SitePhoto.validList([photo, photo]))
+        let mark = SitePhotoMark(tool: .arrow, points: [.init(x: 0.2, y: 0.3), .init(x: 0.8, y: 0.9)])
+        precondition(mark.valid && mark.moved(dx: 4, dy: -4).valid)
+        precondition(!SitePhotoMark.validList([mark, mark]))
+        var invalidMark = mark; invalidMark.points[0].x = -1
+        precondition(!invalidMark.valid)
+        var markedPhoto = photo; markedPhoto.marks = [mark]
+        precondition(markedPhoto.digest == photo.digest && markedPhoto.fileName == photo.fileName && markedPhoto.valid)
+        let roundTripMark = try JSONDecoder().decode(SitePhoto.self, from: JSONEncoder().encode(markedPhoto))
+        precondition(roundTripMark == markedPhoto)
         let photoBytes = try SitePhotoStore.read(photo, root: photoRoot)
         precondition(photoBytes == Data([1, 2, 3]))
         try Data([3, 2, 1]).write(to: photoRoot.appendingPathComponent(photo.fileName))
@@ -192,7 +201,8 @@ import Foundation
         let backupRoot=folder.appendingPathComponent("backup-source")
         var snapshot=state
         let evidence=try SitePhotoStore.write(Data([7,8,9]),root:backupRoot.appendingPathComponent("photos"))
-        snapshot.diary[0].photos=[evidence]
+        var annotatedEvidence = evidence; annotatedEvidence.marks = [mark]
+        snapshot.diary[0].photos=[annotatedEvidence]
         let document=try SiteDocumentStore.persist(Data("%PDF-1.7 data".utf8),title:"Test",project:project.id,kind:.plan,pages:1,root:backupRoot.appendingPathComponent("pdf"))
         snapshot.documents=[document]
         let backupBytes=try SiteBackup.create(archive:snapshot,language:"ru",root:backupRoot)

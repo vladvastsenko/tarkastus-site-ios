@@ -117,7 +117,7 @@ enum SiteReportPDF {
                     for i in start..<min(start+photoCount,group.items.count) {
                         do {
                             let photo=group.items[i]
-                            guard let image=UIImage(data:try SitePhotoStore.read(photo)), image.size.width>0, image.size.height>0 else { throw SiteDataError.invalid }
+                            let image = try SitePhotoMarkup.image(photo)
                             let pos=i-start
                             let box=CGRect(x:rect.minX+CGFloat(pos%columns)*cellW+5,y:rect.minY+32+CGFloat(pos/columns)*cellH+5,width:cellW-10,height:cellH-28)
                             let scale=min(box.width/image.size.width,box.height/image.size.height)
