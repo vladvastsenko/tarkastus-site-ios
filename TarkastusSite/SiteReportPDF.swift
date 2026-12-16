@@ -35,9 +35,14 @@ enum SiteReportPDF {
                 if field == .logo || field == .signature {
                     guard let photo = field == .logo ? layout.logo?.first : layout.signature else { continue }
                     guard let image = UIImage(data: try SitePhotoStore.read(photo)), image.size.width > 0, image.size.height > 0 else { throw SiteDataError.invalid }
+                    let output: UIImage
+                    if field == .signature {
+                        guard let cg=image.cgImage else { throw SiteDataError.invalid }
+                        output=UIImage(cgImage:try SignatureRaster.whiteBackground(cg),scale:image.scale,orientation:image.imageOrientation)
+                    } else { output=image }
                     let note = field == .signature ? SiteLabels.text(342, language) : ""
                     let noteHeight = note.isEmpty ? 0 : ceil((note as NSString).boundingRect(with: CGSize(width:columnWidth,height:1000), options:[.usesLineFragmentOrigin,.usesFontLeading], attributes:[.font:smallFont], context:nil).height)
-                    items.append(Item(placement:placement,text:note,image:image,height:52+noteHeight+8))
+                    items.append(Item(placement:placement,text:note,image:output,height:52+noteHeight+8))
                 } else if let value = values[field], !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                     let prefix = [.phone,.email,.businessID,.uiLanguage].contains(field) ? field.label(language,text:{SiteLabels.text($0,language)})+": " : ""
                     let text = prefix + value

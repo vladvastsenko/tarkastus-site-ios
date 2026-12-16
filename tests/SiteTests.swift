@@ -151,6 +151,11 @@ import Foundation
         precondition(markedPhoto.digest == photo.digest && markedPhoto.fileName == photo.fileName && markedPhoto.valid)
         let roundTripMark = try JSONDecoder().decode(SitePhoto.self, from: JSONEncoder().encode(markedPhoto))
         precondition(roundTripMark == markedPhoto)
+        var pngRef = photo; pngRef.encoding = "png"
+        precondition(pngRef.valid && pngRef.fileName.hasSuffix(".png") && photo.fileName.hasSuffix(".jpg"))
+        precondition((try? SiteBackup.checkedPath("photos/" + pngRef.fileName, root: FileManager.default.temporaryDirectory)) != nil)
+        let decodedPNGRef = try JSONDecoder().decode(SitePhoto.self, from: JSONEncoder().encode(pngRef))
+        precondition(decodedPNGRef == pngRef)
         let photoBytes = try SitePhotoStore.read(photo, root: photoRoot)
         precondition(photoBytes == Data([1, 2, 3]))
         try Data([3, 2, 1]).write(to: photoRoot.appendingPathComponent(photo.fileName))

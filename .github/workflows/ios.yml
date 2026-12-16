@@ -46,6 +46,10 @@ jobs:
               assert z.read("001-diary.pdf") == b"%PDF-example"
           PY
       - run: python3 scripts/check_user_guide.py
+      - name: Test signature PNG and rendered PDF background
+        run: |
+          swiftc TarkastusSite/SignatureRaster.swift tests/SignatureRasterTests.swift -o "$RUNNER_TEMP/signature-tests"
+          "$RUNNER_TEMP/signature-tests"
       - run: brew install xcodegen
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate

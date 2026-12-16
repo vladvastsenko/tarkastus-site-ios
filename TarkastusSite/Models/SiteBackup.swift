@@ -50,7 +50,7 @@ struct SiteBackup: Codable {
         return result
     }
     static func checkedPath(_ relative: String, root: URL) throws -> URL {
-        guard relative.range(of: #"^(photos/[0-9a-f-]{36}\.jpg|pdf/[0-9a-f-]{36}\.pdf)$"#, options: .regularExpression) != nil else { throw SiteDataError.invalid }
+        guard relative.range(of: #"^(photos/[0-9a-f-]{36}\.(jpg|png)|pdf/[0-9a-f-]{36}\.pdf)$"#, options: .regularExpression) != nil else { throw SiteDataError.invalid }
         let url = root.appendingPathComponent(relative)
         let parent = url.deletingLastPathComponent()
         if FileManager.default.fileExists(atPath: parent.path) {

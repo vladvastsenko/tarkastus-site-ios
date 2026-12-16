@@ -8,9 +8,10 @@ struct SitePhoto: Codable, Equatable, Identifiable {
     var caption = ""
     var marks: [SitePhotoMark]? = nil
     var createdAt = Date()
-    var fileName: String { id.uuidString.lowercased() + ".jpg" }
+    var encoding: String? = nil
+    var fileName: String { id.uuidString.lowercased() + (encoding == "png" ? ".png" : ".jpg") }
     var valid: Bool {
-        (1...2_000_000).contains(bytes) && digest.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil && caption.count <= 1000 && SitePhotoMark.validList(marks)
+        (encoding == nil || encoding == "png") && (1...2_000_000).contains(bytes) && digest.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil && caption.count <= 1000 && SitePhotoMark.validList(marks)
     }
     static func validList(_ photos: [Self]?) -> Bool {
         let items = photos ?? []
@@ -20,8 +21,12 @@ struct SitePhoto: Codable, Equatable, Identifiable {
 enum SitePhotoStore {
     static var directory: URL { SiteArchive.file.deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true) }
     static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
-    static func write(_ data: Data, root: URL = directory) throws -> SitePhoto {
-        let item = SitePhoto(bytes: data.count, digest: hash(data))
+    static func write(_ data: Data, root: URL = directory, png: Bool = false) throws -> SitePhoto {
+        var item = SitePhoto(bytes: data.count, digest: hash(data))
+        if png {
+            guard data.starts(with:[137,80,78,71,13,10,26,10] as [UInt8]) else { throw SiteDataError.invalid }
+            item.encoding = "png"
+        }
         guard item.valid else { throw SiteDataError.invalid }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try data.write(to: root.appendingPathComponent(item.fileName), options: .withoutOverwriting)

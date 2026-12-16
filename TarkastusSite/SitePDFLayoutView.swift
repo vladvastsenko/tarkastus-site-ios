@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct SitePDFLayoutView: View {
     @AppStorage("siteLanguage") private var language = "en"
     @Binding var layout: SitePDFLayout
     @State private var signing = false
+    @State private var importingSignature = false
     @State private var error: String?
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     private func local(_ en: String, _ fi: String, _ ru: String) -> String { language == "fi" ? fi : language == "ru" ? ru : en }
@@ -21,6 +23,7 @@ struct SitePDFLayoutView: View {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 90)
                 }
                 Button(t(341)) { signing = true }
+                Button { importingSignature = true } label: { Label("PNG",systemImage:"doc.badge.plus") }
                 Text(t(342)).font(.caption)
             }
             ForEach(SitePDFField.allCases, id: \.self) { field in
@@ -37,11 +40,20 @@ struct SitePDFLayoutView: View {
             .sheet(isPresented:$signing) {
                 SiteSignaturePad { image in
                     signing = false
-                    if let image, let data=image.jpegData(compressionQuality:0.95) {
-                        do { layout.signature = try SitePhotoStore.write(data) }
+                    if let image, let data=image.pngData() {
+                        do { layout.signature = try SitePhotoStore.write(SignatureRaster.normalizedPNG(data), png: true) }
                         catch { self.error = error.localizedDescription }
                     }
                 }
+            }
+            .fileImporter(isPresented:$importingSignature,allowedContentTypes:[.png]) { result in
+                do {
+                    let url=try result.get()
+                    let scoped=url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    let data=try SiteDocumentStore.checkedData(url,max:20*1024*1024)
+                    layout.signature=try SitePhotoStore.write(SignatureRaster.normalizedPNG(data),png:true)
+                } catch { self.error=error.localizedDescription }
             }
             .alert(t(19),isPresented:Binding(get:{error != nil},set:{if !$0 {error=nil}})) { Button("OK"){error=nil} } message:{Text(error ?? "")}
     }
@@ -97,9 +109,9 @@ private struct SiteSignaturePad: View {
     }
     private func save(){
         let size=CGSize(width:1000,height:400)
-        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
+        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=false
         let image=UIGraphicsImageRenderer(size:size,format:format).image{ctx in
-            UIColor.white.setFill();ctx.fill(CGRect(origin:.zero,size:size))
+            ctx.cgContext.clear(CGRect(origin:.zero,size:size))
             let cg=ctx.cgContext;cg.setStrokeColor(UIColor.black.cgColor);cg.setLineWidth(4);cg.setLineCap(.round);cg.setLineJoin(.round)
             for s in strokes {guard let first=s.first else{continue};cg.beginPath();cg.move(to:CGPoint(x:first.x*size.width,y:first.y*size.height))
                 for p in s.dropFirst(){cg.addLine(to:CGPoint(x:p.x*size.width,y:p.y*size.height))};cg.strokePath()}
