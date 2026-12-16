@@ -155,8 +155,11 @@ struct SiteProjectsView: View {
     var body: some View {
         List {
             ForEach(store.archive.projects) { project in
-                Button { editing = project } label: {
-                    VStack(alignment: .leading) { Text(project.name); Text([project.street, project.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption) }
+                VStack(alignment:.leading,spacing:8) {
+                    Button { editing = project } label: {
+                        VStack(alignment: .leading) { Text(project.name); Text([project.street, project.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption) }
+                    }.buttonStyle(.borderless)
+                    NavigationLink { SiteProjectMetricsView(projectID:project.id) } label: { SiteModuleLabel(title:SiteLabels.text(274,language),module:8) }
                 }
             }
         }.navigationTitle(SiteLabels.text(2, language))

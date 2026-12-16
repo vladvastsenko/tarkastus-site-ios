@@ -193,6 +193,9 @@ struct SiteHome: View {
                     Text("—").tag(UUID?.none)
                     ForEach(store.archive.projects) { Text($0.name).tag(Optional($0.id)) }
                 }.disabled(!store.available)
+                if let project = store.archive.activeProjectID ?? store.archive.projects.first?.id {
+                    NavigationLink { SiteProjectMetricsView(projectID:project) } label: { SiteModuleLabel(title:t(274),module:8) }
+                }
             }
             Section(t(275)) {
                 NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }

@@ -261,6 +261,16 @@ import Foundation
         precondition(internalChoices.contains{$0.kind == .diary})
         precondition(internalChoices.contains{$0.recordID == draftHandover.id})
         precondition(!internalChoices.contains{$0.recordID == foreignHandover.id})
-        print("Site models, backup, receipt, bundle and linked shift tests passed")
+        var metricState=bundleState
+        var metricFinance=SiteFinance()
+        var euro=SiteFinanceEntry(projectID:project.id,currency:"EUR"); euro.description="Tile"; euro.net="100"; euro.vat="25"
+        var gbp=SiteFinanceEntry(projectID:project.id,currency:"GBP"); gbp.description="Tools"; gbp.net="50"; gbp.vat="10"
+        var foreign=SiteFinanceEntry(projectID:otherProject,currency:"EUR"); foreign.description="Other"; foreign.net="900"; foreign.vat="0"
+        metricFinance.entries=[euro,gbp,foreign]; metricState.finance=metricFinance
+        let metrics=SiteProjectMetrics.calculate(metricState,project:project.id)
+        precondition(metrics.finances.count==2 && metrics.finances.first{$0.currency=="EUR"}?.expense==100)
+        precondition(metrics.finances.first{$0.currency=="GBP"}?.expense==50)
+        precondition((1...7).contains(metrics.week.count) && metrics.week.last?.date==SiteDate.key(Date()))
+        print("Site models, backup, receipt, bundle, metrics and linked shift tests passed")
     }
 }

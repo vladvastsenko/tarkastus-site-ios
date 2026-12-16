@@ -240,3 +240,73 @@ enum SiteBundlePolicy {
         return try SiteReportBuilder.build(choice.kind,archive:filtered,projectID:project,language:language,currency:choice.currency,includePhotos:photos,label:label)
     }
 }
+
+
+// Project dashboard: recorded values only, never combine different currencies.
+struct SiteProjectMetrics {
+    struct Day: Identifiable {
+        let date: String
+        let hours: Double
+        var id: String { date }
+    }
+    struct CashDay: Identifiable {
+        let date: String
+        let expense: Decimal
+        var id: String { date }
+    }
+    struct Finance {
+        let currency: String
+        let income: Decimal
+        let expense: Decimal
+        let categories: [SiteCostCategory:Decimal]
+        let week: [CashDay]
+    }
+    let tasks: [SiteTaskStatus:Int]
+    let overdueTasks: Int
+    let openSafety: Int
+    let overduePurchases: Int
+    let openHandover: Int
+    let openWarranty: Int
+    let lowStock: Int
+    let week: [Day]
+    let finances: [Finance]
+
+    static func calculate(_ a: SiteArchive, project: UUID, today: Date = Date(),
+                          calendar suppliedCalendar: Calendar = SiteDate.localGregorian) -> Self {
+        var calendar = suppliedCalendar
+        calendar.firstWeekday = 2
+        let end = calendar.startOfDay(for:today)
+        let weekday = calendar.component(.weekday,from:end)
+        let offset = (weekday+5)%7
+        let dates = (0...offset).compactMap { calendar.date(byAdding:.day,value:$0-offset,to:end) }.map { SiteDate.key($0,calendar:calendar) }
+        let day = SiteDate.key(end,calendar:calendar)
+        let tasks=(a.plan?.tasks ?? []).filter{$0.projectID==project}
+        let shifts=(a.timeBook?.shifts ?? []).filter{$0.projectID==project && $0.valid}
+        let finance=(a.finance?.entries ?? []).filter{$0.projectID==project && $0.valid}
+        let safety=(a.safetyBook?.rounds ?? []).filter{$0.projectID==project}
+        let defects=(a.safetyBook?.defects ?? []).filter{$0.projectID==project}
+        let handovers=(a.qualityBook?.handovers ?? []).filter{$0.projectID==project}
+        let warranties=(a.qualityBook?.warranties ?? []).filter{$0.projectID==project}
+        let procurement=a.procurement ?? SiteProcurement()
+        func sum(_ entries:[SiteFinanceEntry])->Decimal {
+            entries.reduce(Decimal.zero) { $0 + (SiteMoney.amount($1.net,currency:$1.currency) ?? 0) }
+        }
+        let finances=Dictionary(grouping:finance,by:\.currency).keys.sorted().map { currency in
+            let rows=finance.filter{$0.currency==currency}
+            let expense=rows.filter{$0.direction == .expense}
+            return Finance(currency:currency,income:sum(rows.filter{$0.direction == .income}),expense:sum(expense),
+                categories:Dictionary(uniqueKeysWithValues:SiteCostCategory.allCases.map { cat in (cat,sum(expense.filter{$0.category==cat})) }),
+                week:dates.map { date in CashDay(date:date,expense:sum(expense.filter{$0.date==date})) })
+        }
+        return Self(tasks:Dictionary(uniqueKeysWithValues:SiteTaskStatus.allCases.map { status in (status,tasks.filter{$0.status==status}.count) }),
+                    overdueTasks:tasks.filter{$0.overdue(day)}.count,
+                    openSafety:safety.flatMap(\.findings).filter{$0.closedDate.isEmpty}.count+defects.filter{$0.closedDate.isEmpty}.count,
+                    overduePurchases:procurement.purchases.filter{$0.projectID==project && $0.status == .ordered && !$0.expectedDate.isEmpty && $0.expectedDate<day && $0.remaining>0}.count,
+                    openHandover:handovers.flatMap(\.defects).filter{$0.closedDate.isEmpty}.count,
+                    openWarranty:warranties.flatMap(\.events).filter{$0.correction.closedDate.isEmpty}.count,
+                    lowStock:procurement.balances(project:project,through:day).filter{procurement.low($0)}.count,
+                    week:dates.map { date in
+                        Day(date:date,hours:shifts.filter{SiteDate.key($0.start,calendar:calendar)==date}.reduce(0){$0+$1.worked}/3600)
+                    },finances:finances)
+    }
+}
