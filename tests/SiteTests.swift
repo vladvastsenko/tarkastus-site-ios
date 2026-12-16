@@ -55,12 +55,76 @@ import Foundation
         try book.start([second.id], project: project.id, clock: clock(5400))
         let decodedBook = try JSONDecoder().decode(SiteTimeBook.self, from: JSONEncoder().encode(book))
         precondition(decodedBook == book)
+        let otherTimer = book.timers.first { $0.workerID == second.id }!
         try book.stop(id, clock: clock(7200))
-        precondition(book.shifts[0].worked == 5400 && book.timers.count == 1)
+        precondition(book.shifts.isEmpty && book.reviews.count == 1 && book.reviews[0].worked == 5400)
+        precondition(book.timers == [otherTimer])
+        // A separately committed manual interval cannot make the review double-count.
+        // On conflict it remains a recoverable draft with the other worker still running.
+        var conflictingReview = book
+        let overlappingManual = conflictingReview.reviews[0]
+        try conflictingReview.addManualCrewShift(overlappingManual, workerIDs: [worker.id], newWorker: nil, projects: [project.id])
+        let beforeRejectedReview = conflictingReview
+        do {
+            try conflictingReview.confirmReview(overlappingManual, projects: [project.id])
+            fatalError("Overlapping review double-counted the manual shift")
+        } catch { precondition(conflictingReview == beforeRejectedReview && conflictingReview.reviews.count == 1) }
+        var restoredReview = try JSONDecoder().decode(SiteTimeBook.self, from: JSONEncoder().encode(book))
+        precondition(restoredReview == book)
+        var edited = restoredReview.reviews[0]
+        edited.end = edited.start
+        do {
+            try restoredReview.confirmReview(edited, projects: [project.id])
+            fatalError("Invalid reviewed shift saved")
+        } catch { precondition(restoredReview == book) }
+        edited = restoredReview.reviews[0]
+        edited.notes = "Confirmed duration"
+        try restoredReview.confirmReview(edited, projects: [project.id])
+        precondition(restoredReview.reviews.isEmpty && restoredReview.shifts[0].notes == "Confirmed duration")
+        precondition(restoredReview.timers == [otherTimer])
+        book = restoredReview
         try book.reconcile(clock(60000))
-        precondition(book.timers.isEmpty && book.shifts[1].autoStopped && book.shifts[1].worked == 43200)
+        precondition(book.timers.isEmpty && book.shifts.count == 1)
+        precondition(book.reviews.count == 1 && book.reviews[0].autoStopped && book.reviews[0].worked == 43200)
+        var discard = book
+        try discard.discardReview(discard.reviews[0].id)
+        precondition(discard.reviews.isEmpty && discard.shifts == book.shifts)
+        try book.confirmReview(book.reviews[0], projects: [project.id])
+        precondition(book.shifts.count == 2 && book.shifts[1].autoStopped)
         try book.validate(projects: [project.id])
         // One clock-invalid worker must not block other workers' 12-hour cap.
+        // A retroactive shift can be saved for several workers at once without disturbing a running timer.
+        var crewBook = SiteTimeBook()
+        var lead = worker
+        lead.hourlyRate = "32"
+        lead.currency = "EUR"
+        var colleague = second
+        colleague.hourlyRate = "29.50"
+        colleague.currency = "USD"
+        var newcomer = SiteWorker()
+        newcomer.name = "New crew member"
+        newcomer.hourlyRate = "27.50"
+        crewBook.workers = [lead, colleague]
+        try crewBook.start([lead.id], project: project.id, clock: clock(7200))
+        let runningBefore = crewBook.timers
+        let draftCrew = SiteShift(workerID: lead.id, projectID: project.id, start: clock(0).wall,
+                                  end: clock(3600).wall, breakSeconds: 600, notes: "Shared break")
+        try crewBook.addManualCrewShift(draftCrew, workerIDs: [lead.id, colleague.id], newWorker: newcomer, projects: [project.id])
+        precondition(Set(crewBook.shifts.map(\.workerID)) == [lead.id, colleague.id, newcomer.id])
+        precondition(crewBook.shifts.allSatisfy { $0.worked == 3000 && $0.notes == "Shared break" })
+        precondition(crewBook.shifts.first { $0.workerID == colleague.id }?.hourlyRate == "29.50")
+        precondition(crewBook.shifts.first { $0.workerID == colleague.id }?.currency == "USD")
+        precondition(crewBook.timers == runningBefore)
+        let savedCrew = try JSONDecoder().decode(SiteTimeBook.self, from: JSONEncoder().encode(crewBook))
+        precondition(savedCrew == crewBook)
+        var neverSaved = SiteWorker()
+        neverSaved.name = "Do not persist on overlap"
+        let snapshot = crewBook
+        do {
+            try crewBook.addManualCrewShift(draftCrew, workerIDs: [lead.id], newWorker: neverSaved, projects: [project.id])
+            fatalError("Overlapping shift was accepted")
+        } catch { precondition(crewBook == snapshot) }
+
         var clockFixture = SiteTimeBook()
         clockFixture.workers = [worker, second]
         try clockFixture.start([worker.id, second.id], project: project.id, clock: clock(0))
@@ -69,8 +133,8 @@ import Foundation
         clockFixture.timers[invalidIndex].uptime = 70_100
         try clockFixture.reconcile(clock(50_000))
         precondition(clockFixture.timers.count == 1 && clockFixture.timers[0].workerID == worker.id)
-        precondition(clockFixture.shifts.count == 1 && clockFixture.shifts[0].workerID == second.id)
-        precondition(clockFixture.shifts[0].autoStopped && clockFixture.shifts[0].worked == 43_200)
+        precondition(clockFixture.shifts.isEmpty && clockFixture.reviews.count == 1 && clockFixture.reviews[0].workerID == second.id)
+        precondition(clockFixture.reviews[0].autoStopped && clockFixture.reviews[0].worked == 43_200)
         try clockFixture.validate(projects: [project.id])
 
         do { try book.removeWorker(worker.id); fatalError("Referenced worker deleted") } catch {}
@@ -319,7 +383,7 @@ import Foundation
         try linkedBook.validateLinks(plan:planning)
         precondition(linkedBook.workersOnSite(day:SiteDate.key(start),clock:clock(100))==1)
         try linkedBook.stop(linkedBook.timers[0].id,clock:clock(3600))
-        precondition(linkedBook.shifts[0].areaID==building.id)
+        precondition(linkedBook.shifts.isEmpty && linkedBook.reviews[0].areaID==building.id)
         do {try linkedBook.validateLinks(plan:SitePlan());fatalError("Missing linked area accepted")}catch{}
         let receipt = SiteReceiptParser.parse("16.12.2026\nYhteensä 125,50 EUR\nALV 25,50 EUR")
         precondition(receipt.date == "2026-12-16" && receipt.gross == "125.5" && receipt.vat == "25.5" && receipt.net == "100" && receipt.currency == "EUR")
