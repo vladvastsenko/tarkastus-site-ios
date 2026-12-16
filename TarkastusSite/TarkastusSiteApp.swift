@@ -195,17 +195,17 @@ struct SiteHome: View {
                 }.disabled(!store.available)
             }
             Section(t(275)) {
-                NavigationLink { SiteClientsView() } label: { Label(t(1), systemImage: "person.2") }
-                NavigationLink { SiteProjectsView() } label: { Label(t(2), systemImage: "building.2") }
-                NavigationLink { SiteDiaryList() } label: { Label(t(3), systemImage: "book.closed") }
-                NavigationLink { SiteTimeView() } label: { Label(t(43), systemImage: "clock") }
-                NavigationLink { SitePlanningView() } label: { Label(t(64), systemImage: "checklist") }
-                NavigationLink { SiteFinanceView() } label: { Label(t(129), systemImage: "chart.bar") }
-                NavigationLink { SiteProcurementView() } label: { Label(t(191), systemImage: "shippingbox") }
-                NavigationLink { SiteSafetyView(defectsOnly: false) } label: { Label(t(154), systemImage: "shield.checkered") }
-                NavigationLink { SiteSafetyView(defectsOnly: true) } label: { Label(t(390), systemImage: "exclamationmark.triangle") }
-                NavigationLink { SiteQualityView() } label: { Label(t(208) + " / " + t(376), systemImage: "checkmark.seal") }
-                NavigationLink { SiteDocumentsView() } label: { Label(t(255), systemImage: "folder") }
+                NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }
+                NavigationLink { SiteProjectsView() } label: { SiteModuleLabel(title: t(2), module: 1) }
+                NavigationLink { SiteDiaryList() } label: { SiteModuleLabel(title: t(3), module: 2) }
+                NavigationLink { SiteTimeView() } label: { SiteModuleLabel(title: t(43), module: 4) }
+                NavigationLink { SitePlanningView() } label: { SiteModuleLabel(title: t(64), module: 5) }
+                NavigationLink { SiteFinanceView() } label: { SiteModuleLabel(title: t(129), module: 8) }
+                NavigationLink { SiteProcurementView() } label: { SiteModuleLabel(title: t(191), module: 10) }
+                NavigationLink { SiteSafetyView(defectsOnly: false) } label: { SiteModuleLabel(title: t(154), module: 9) }
+                NavigationLink { SiteSafetyView(defectsOnly: true) } label: { SiteModuleLabel(title: t(390), module: 17) }
+                NavigationLink { SiteQualityView() } label: { SiteModuleLabel(title: t(208) + " / " + t(376), module: 15) }
+                NavigationLink { SiteDocumentsView() } label: { SiteModuleLabel(title: t(255), module: 13) }
                 NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
             }
         }
