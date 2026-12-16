@@ -204,7 +204,9 @@ struct SiteHome: View {
                     NavigationLink { SiteSafetyView(defectsOnly: true) } label: { SiteModuleLabel(title: t(390), module: 17) }
                     NavigationLink { SiteQualityView() } label: { SiteModuleLabel(title: t(208) + " / " + t(376), module: 15) }
                     NavigationLink { SiteDocumentsView() } label: { SiteModuleLabel(title: t(255), module: 13) }
-                    NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
+                    if premium.hasPremium {
+                        NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
+                    }
                 }
             }
             .padding(12)
@@ -223,7 +225,7 @@ struct SiteHome: View {
         .toolbar {
             ToolbarItem(placement: .principal) { Image("SiteHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Site") }
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink { SiteSettingsView(profile: store.archive.profile) } label: { Image(systemName: "gearshape") }
+                NavigationLink { SiteSettingsView(profile: store.archive.profile) } label: { Image(systemName: "gearshape") }.accessibilityIdentifier("home-settings")
             }
         }
     }

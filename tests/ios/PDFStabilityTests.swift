@@ -3,6 +3,37 @@ import PDFKit
 @testable import TarkastusSite
 
 final class PDFStabilityTests: XCTestCase {
+    @MainActor func testPersonalDetailsUsePhysicalPageScopesAndRequireOptIn() throws {
+        let report = SiteReportContent(title: "Private details fixture", lines:
+            (0..<180).map { "Ordinary report row number \($0)" })
+        var profile = SiteProfile()
+        profile.email = "mailfixture@example.test"
+        profile.phone = "HIDDENPHONEFIXTURE"
+        var layout = SitePDFLayout()
+        layout.header = "FIRSTBANNERFIXTURE"
+        layout.footer = "LASTBANNERFIXTURE"
+        layout.placements[.email] = .init(enabled: true, pages: .all)
+        layout.placements[.header] = .init(enabled: true, right: true, pages: .first)
+        layout.placements[.footer] = .init(enabled: true, bottom: true, pages: .last)
+
+        let privateBytes = try SiteReportPDF.render(report, a3: false, photoCount: 4, profile: profile, layout: layout)
+        let privatePDF = try XCTUnwrap(PDFDocument(data: privateBytes))
+        let privateText = try XCTUnwrap(privatePDF.string)
+        for value in [profile.email, profile.phone, layout.header, layout.footer] { XCTAssertFalse(privateText.contains(value)) }
+
+        let bytes = try SiteReportPDF.render(report, a3: false, photoCount: 4, profile: profile, layout: layout, includeDetails: true)
+        let pdf = try XCTUnwrap(PDFDocument(data: bytes))
+        XCTAssertGreaterThan(pdf.pageCount, 1)
+        for index in 0..<pdf.pageCount {
+            let page = try XCTUnwrap(pdf.page(at: index))
+            let text = try XCTUnwrap(page.string)
+            XCTAssertTrue(text.contains(profile.email))
+            XCTAssertFalse(text.contains(profile.phone))
+            XCTAssertEqual(text.contains(layout.header), index == 0)
+            XCTAssertEqual(text.contains(layout.footer), index == pdf.pageCount - 1)
+        }
+    }
+
     @MainActor func testActualDiaryPaginationAndEmptyFields() throws {
         var archive=SiteArchive()
         var client=SiteClient();client.name="CLIENTZEBRA"

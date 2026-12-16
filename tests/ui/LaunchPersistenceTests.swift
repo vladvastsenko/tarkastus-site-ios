@@ -29,6 +29,31 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    func testFreeKeepsPDFLayoutAndHidesDriveEntry() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-siteLanguage", "en", "-siteTestPremium", "NO"]
+        app.launch()
+        try ready(app)
+        try open("home-settings", in: app)
+        XCTAssertFalse(app.descendants(matching: .any)["settings-drive"].firstMatch.exists)
+        try open("settings-pdf-layout", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["pdf-layout-header"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testPremiumKeepsPersonalBackupsUnderDrive() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-siteLanguage", "en", "-siteTestPremium", "YES"]
+        app.launch()
+        try ready(app)
+        try open("home-settings", in: app)
+        XCTAssertFalse(app.descendants(matching: .any)["drive-personal-backups"].firstMatch.exists)
+        try open("settings-drive", in: app)
+        try open("drive-personal-backups", in: app)
+        let backup = app.buttons["Export local backup"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        XCTAssertTrue(backup.isEnabled)
+    }
+
     func testLaunchAndRestoreSavedRecord() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-siteLanguage", "en"]
