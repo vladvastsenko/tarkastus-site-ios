@@ -4,6 +4,12 @@ import PDFKit
 import SwiftUI
 
 enum SiteReportPDF {
+    // Match the verified Cloud PDF font for Latin, Cyrillic and Greek text.
+    // Use identical fonts for layout measurement and drawing.
+    private static func pdfFont(_ size: CGFloat, bold: Bool = false) -> UIFont {
+        UIFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
+            ?? (bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size))
+    }
     private struct Item {
         let placement: SitePDFPlacement
         let text: String
@@ -18,7 +24,7 @@ enum SiteReportPDF {
         let page = CGRect(x: 0, y: 0, width: a3 ? 842 : 595, height: a3 ? 1191 : 842)
         guard layout.valid else { throw SiteDataError.invalid }
         let columnWidth = (page.width - 88) / 2
-        let smallFont = UIFont.systemFont(ofSize: 10)
+        let smallFont = pdfFont(10)
         var items: [Item] = []
         let values: [SitePDFField: String] = [
             .firstName: profile.firstName, .lastName: profile.lastName, .role: profile.role,
@@ -61,7 +67,7 @@ enum SiteReportPDF {
         let top = band(false), bottom = band(true)
         let rect = CGRect(x:36,y:54+top,width:page.width-72,height:page.height-102-top-bottom)
         guard rect.height >= 240 else { throw NSError(domain:"SitePDFLayout",code:1,userInfo:[NSLocalizedDescriptionKey:"PDF header/footer leave too little room for report content. Reduce text or enabled fields."]) }
-        let text = NSAttributedString(string: report.lines.joined(separator: "\n"), attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.black])
+        let text = NSAttributedString(string: report.lines.joined(separator: "\n"), attributes: [.font: pdfFont(11), .foregroundColor: UIColor.black])
         let setter = CTFramesetterCreateWithAttributedString(text as CFAttributedString)
         let path = CGPath(rect: CGRect(origin:.zero,size:rect.size), transform:nil)
         var ranges: [CFRange] = []
@@ -83,7 +89,7 @@ enum SiteReportPDF {
                 context.beginPage(); index += 1
                 UIColor.white.setFill(); UIRectFill(page)
                 UIColor.black.setFill()
-                let style: [NSAttributedString.Key:Any] = [.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.darkGray]
+                let style: [NSAttributedString.Key:Any] = [.font:pdfFont(10, bold: true),.foregroundColor:UIColor.darkGray]
                 (("Tarkastus Site · "+report.title) as NSString).draw(in:CGRect(x:36,y:22,width:page.width-72,height:24),withAttributes:style)
                 if layout.pageNumbers { ("\(index)/\(total)" as NSString).draw(at:CGPoint(x:36,y:page.height-28),withAttributes:style) }
                 for isBottom in [false,true] {
@@ -122,7 +128,7 @@ enum SiteReportPDF {
             for (groupIndex,group) in report.photos.enumerated() {
                 for start in stride(from:0,to:group.items.count,by:photoCount) {
                     begin()
-                    (group.title as NSString).draw(in:CGRect(x:rect.minX,y:rect.minY,width:rect.width,height:28),withAttributes:[.font:UIFont.boldSystemFont(ofSize:11),.foregroundColor:UIColor.black])
+                    (group.title as NSString).draw(in:CGRect(x:rect.minX,y:rect.minY,width:rect.width,height:28),withAttributes:[.font:pdfFont(11, bold: true),.foregroundColor:UIColor.black])
                     for i in start..<min(start+photoCount,group.items.count) {
                         do {
                             let photo=group.items[i]
@@ -138,7 +144,7 @@ enum SiteReportPDF {
                                 output=decoded
                             } else { output=image }
                             output.draw(in:CGRect(x:box.midX-size.width/2,y:box.midY-size.height/2,width:size.width,height:size.height))
-                            ("\(groupIndex+1).\(i+1)" as NSString).draw(at:CGPoint(x:box.minX,y:box.maxY+3),withAttributes:[.font:UIFont.systemFont(ofSize:10),.foregroundColor:UIColor.black])
+                            ("\(groupIndex+1).\(i+1)" as NSString).draw(at:CGPoint(x:box.minX,y:box.maxY+3),withAttributes:[.font:pdfFont(10),.foregroundColor:UIColor.black])
                         } catch { failure=error; return }
                     }
                 }
