@@ -26,14 +26,14 @@ import Foundation
         var linked = SiteArchive()
         linked.clients = [client]
         linked.projects = [project]
-        var quality = SiteQualityBook()
-        quality.meetings = [SiteMeeting(projectID: project.id)]
-        linked.qualityBook = quality
+        var linkedQuality = SiteQualityBook()
+        linkedQuality.meetings = [SiteMeeting(projectID: project.id)]
+        linked.qualityBook = linkedQuality
         do { try linked.removeProject(project.id); fatalError("Project with meeting deleted") } catch SiteDataError.referenced {}
         precondition(linked.projects.count == 1)
-        quality = SiteQualityBook()
-        quality.handovers = [SiteHandover(projectID: project.id)]
-        linked.qualityBook = quality
+        linkedQuality = SiteQualityBook()
+        linkedQuality.handovers = [SiteHandover(projectID: project.id)]
+        linked.qualityBook = linkedQuality
         do { try linked.removeProject(project.id); fatalError("Project with handover deleted") } catch SiteDataError.referenced {}
         precondition(linked.projects.count == 1)
         linked.qualityBook = nil
