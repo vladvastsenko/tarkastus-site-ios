@@ -50,14 +50,16 @@ final class SiteAds: ObservableObject {
     }
 
     private func preload(premium: SitePremium, network: SiteNetwork) async {
-        guard Self.allowed(premium, network), ready, !loading else { return }
-        if let loadedAt, Date().timeIntervalSince(loadedAt) < 3300, interstitial != nil { return }
+        guard !Task.isCancelled, Self.allowed(premium, network), ready, !loading,
+              ConsentInformation.shared.canRequestAds else { return }
+        if let loadedAt, (0..<3300).contains(Date().timeIntervalSince(loadedAt)), interstitial != nil { return }
         interstitial = nil
         loading = true
         defer { loading = false }
         do {
             let ad = try await InterstitialAd.load(with: "ca-app-pub-3940256099942544/4411468910", request: GoogleMobileAds.Request())
-            guard Self.allowed(premium, network), ready else { return }
+            guard !Task.isCancelled, Self.allowed(premium, network), ready,
+                  ConsentInformation.shared.canRequestAds else { return }
             interstitial = ad
             loadedAt = Date()
         } catch { }
@@ -77,7 +79,7 @@ final class SiteAds: ObservableObject {
         guard UserDefaults.standard.integer(forKey: countKey) >= 20, Self.allowed(premium, network), ready,
               ConsentInformation.shared.canRequestAds,
               let ad = interstitial, let loadedAt,
-              Date().timeIntervalSince(loadedAt) < 3300 else { return }
+              (0..<3300).contains(Date().timeIntervalSince(loadedAt)) else { return }
         interstitial = nil
         self.loadedAt = nil
         UserDefaults.standard.set(0, forKey: countKey)
