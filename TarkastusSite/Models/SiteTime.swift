@@ -145,9 +145,13 @@ struct SiteTimeBook: Codable, Equatable {
         timers.remove(at: i)
     }
     mutating func reconcile(_ clock: SiteClock) throws {
-        for t in timers {
-            if try t.duration(clock).total >= SiteTimer.maximum { try stop(t.id, clock: clock) }
+        // A clock anomaly on one worker must not block automatic completion
+        // of unrelated valid timers. Preserve the affected timer for review.
+        let dueIDs = timers.compactMap { timer -> UUID? in
+            guard let duration = try? timer.duration(clock), duration.total >= SiteTimer.maximum else { return nil }
+            return timer.id
         }
+        for id in dueIDs { try stop(id, clock: clock) }
     }
     func due(_ clock: SiteClock) -> Bool {
         timers.contains { ((try? $0.duration(clock).total) ?? 0) >= SiteTimer.maximum }
