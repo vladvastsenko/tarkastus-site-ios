@@ -1,7 +1,7 @@
 import Foundation
 enum SiteLabels {
-    static let languages = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
-    static let flags = ["🇬🇧","🇫🇮","🇸🇪","🇳🇴","🇩🇰","🇪🇪","🇱🇻","🇱🇹","🇷🇺","🇫🇷","🇪🇸","🇮🇹","🇩🇪","🇵🇱","🇵🇹","🇨🇿","🇷🇴","🇭🇺","🇬🇷","🇸🇰","🇧🇬","🇭🇷","🇸🇮","🇺🇦","🇮🇸"]
+    static let languages = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is","nl"]
+    static let flags = ["🇬🇧","🇫🇮","🇸🇪","🇳🇴","🇩🇰","🇪🇪","🇱🇻","🇱🇹","🇷🇺","🇫🇷","🇪🇸","🇮🇹","🇩🇪","🇵🇱","🇵🇹","🇨🇿","🇷🇴","🇭🇺","🇬🇷","🇸🇰","🇧🇬","🇭🇷","🇸🇮","🇺🇦","🇮🇸","🇳🇱"]
     static let rows: [String: [String]] = {
         guard let url = Bundle.main.url(forResource: "site-labels", withExtension: "json"),
               let data = try? Data(contentsOf: url),

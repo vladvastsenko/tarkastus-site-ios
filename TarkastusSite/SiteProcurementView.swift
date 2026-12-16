@@ -327,18 +327,22 @@ struct SiteBarcodeField: View {
 
 enum SiteStockWords {
     private static func pick(_ l: String, _ values: [String]) -> String {
-        values[SiteLabels.languages.firstIndex(of: l) ?? 0]
+        values[min(values.count-1, SiteLabels.languages.firstIndex(of: l) ?? 0)]
     }
     static func barcode(_ l: String) -> String {
-        pick(l, ["Barcode","Viivakoodi","Streckkod","Strekkode","Stregkode","Vöötkood","Svītrkods","Brūkšninis kodas","Штрихкод","Code-barres","Código de barras","Codice a barre","Barcode","Kod kreskowy","Código de barras","Čárový kód","Cod de bare","Vonalkód","Γραμμωτός κώδικας","Čiarový kód","Баркод","Barkod","Črtna koda","Штрихкод","Strikamerki"])
+        if l == "nl" { return "Barcode" }
+        return pick(l, ["Barcode","Viivakoodi","Streckkod","Strekkode","Stregkode","Vöötkood","Svītrkods","Brūkšninis kodas","Штрихкод","Code-barres","Código de barras","Codice a barre","Barcode","Kod kreskowy","Código de barras","Čárový kód","Cod de bare","Vonalkód","Γραμμωτός κώδικας","Čiarový kód","Баркод","Barkod","Črtna koda","Штрихкод","Strikamerki"])
     }
     static func minimum(_ l: String) -> String {
-        pick(l, ["Minimum stock","Vähimmäisvarasto","Minimilager","Minimumsbeholdning","Minimumslager","Miinimumvaru","Minimālais krājums","Minimalus likutis","Минимальный остаток","Stock minimum","Stock mínimo","Scorta minima","Mindestbestand","Zapas minimalny","Stock mínimo","Minimální zásoba","Stoc minim","Minimális készlet","Ελάχιστο απόθεμα","Minimálna zásoba","Минимална наличност","Minimalna zaliha","Najmanjša zaloga","Мінімальний залишок","Lágmarksbirgðir"])
+        if l == "nl" { return "Minimumvoorraad" }
+        return pick(l, ["Minimum stock","Vähimmäisvarasto","Minimilager","Minimumsbeholdning","Minimumslager","Miinimumvaru","Minimālais krājums","Minimalus likutis","Минимальный остаток","Stock minimum","Stock mínimo","Scorta minima","Mindestbestand","Zapas minimalny","Stock mínimo","Minimální zásoba","Stoc minim","Minimális készlet","Ελάχιστο απόθεμα","Minimálna zásoba","Минимална наличност","Minimalna zaliha","Najmanjša zaloga","Мінімальний залишок","Lágmarksbirgðir"])
     }
     static func low(_ l: String) -> String {
-        pick(l, ["Low stock","Varasto vähissä","Lågt lager","Lav beholdning","Lav lagerbeholdning","Väike laovaru","Mazs krājums","Mažas likutis","Низкий остаток","Stock faible","Stock bajo","Scorta bassa","Niedriger Bestand","Niski stan magazynu","Stock baixo","Nízká zásoba","Stoc redus","Alacsony készlet","Χαμηλό απόθεμα","Nízka zásoba","Ниска наличност","Niska zaliha","Nizka zaloga","Низький залишок","Litlar birgðir"])
+        if l == "nl" { return "Lage voorraad" }
+        return pick(l, ["Low stock","Varasto vähissä","Lågt lager","Lav beholdning","Lav lagerbeholdning","Väike laovaru","Mazs krājums","Mažas likutis","Низкий остаток","Stock faible","Stock bajo","Scorta bassa","Niedriger Bestand","Niski stan magazynu","Stock baixo","Nízká zásoba","Stoc redus","Alacsony készlet","Χαμηλό απόθεμα","Nízka zásoba","Ниска наличност","Niska zaliha","Nizka zaloga","Низький залишок","Litlar birgðir"])
     }
     static func settings(_ l: String) -> String {
-        pick(l, ["Stock settings","Varastoasetukset","Lagerinställningar","Lagerinnstillinger","Lagerindstillinger","Lao seaded","Krājumu iestatījumi","Atsargų nustatymai","Настройки запасов","Paramètres du stock","Ajustes de stock","Impostazioni scorte","Lagereinstellungen","Ustawienia magazynu","Definições de stock","Nastavení skladu","Setări stoc","Készletbeállítások","Ρυθμίσεις αποθέματος","Nastavenia skladu","Настройки на склада","Postavke zaliha","Nastavitve zalog","Налаштування запасів","Birgðastillingar"])
+        if l == "nl" { return "Voorraadinstellingen" }
+        return pick(l, ["Stock settings","Varastoasetukset","Lagerinställningar","Lagerinnstillinger","Lagerindstillinger","Lao seaded","Krājumu iestatījumi","Atsargų nustatymai","Настройки запасов","Paramètres du stock","Ajustes de stock","Impostazioni scorte","Lagereinstellungen","Ustawienia magazynu","Definições de stock","Nastavení skladu","Setări stoc","Készletbeállítások","Ρυθμίσεις αποθέματος","Nastavenia skladu","Настройки на склада","Postavke zaliha","Nastavitve zalog","Налаштування запасів","Birgðastillingar"])
     }
 }

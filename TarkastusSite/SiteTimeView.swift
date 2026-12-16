@@ -15,6 +15,7 @@ struct SiteTimeView: View {
     @State private var exportDocument: SiteXLSXDocument?
     @State private var exporting = false
     private var exportTitle: String {
+        if language == "nl" { return "XLSX exporteren" }
         let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
         let titles = ["Export XLSX","Vie XLSX","Exportera XLSX","Eksporter XLSX","Eksportér XLSX","Ekspordi XLSX","Eksportēt XLSX","Eksportuoti XLSX","Экспорт XLSX","Exporter XLSX","Exportar XLSX","Esporta XLSX","XLSX exportieren","Eksportuj XLSX","Exportar XLSX","Exportovat XLSX","Exportă XLSX","XLSX exportálása","Εξαγωγή XLSX","Exportovať XLSX","Експорт XLSX","Izvezi XLSX","Izvozi XLSX","Експорт XLSX","Flytja út XLSX"]
         return titles[codes.firstIndex(of: language) ?? 0]

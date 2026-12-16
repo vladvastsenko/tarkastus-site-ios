@@ -77,6 +77,7 @@ struct SiteFinanceEntryEditor: View {
     @State private var receiptSuggestion = SiteReceiptParser.Suggestion()
     @State private var confirmReceipt = false
     private var scanTitle: String {
+        if language == "nl" { return "Bon herkennen" }
         let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
         let titles = ["Read receipt","Lue kuitti","Läs kvitto","Les kvittering","Læs kvittering","Loe kviitungit","Nolasīt čeku","Nuskaityti kvitą","Распознать чек","Lire le reçu","Leer recibo","Leggi ricevuta","Beleg lesen","Odczytaj paragon","Ler recibo","Načíst účtenku","Citește bonul","Nyugta beolvasása","Ανάγνωση απόδειξης","Načítať účtenku","Прочети касова бележка","Očitaj račun","Preberi račun","Розпізнати чек","Lesa kvittun"]
         return titles[codes.firstIndex(of: language) ?? 0]
