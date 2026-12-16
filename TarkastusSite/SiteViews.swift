@@ -118,7 +118,7 @@ struct SiteClientsView: View {
                 Button { editing = client } label: { HStack { Text(client.name); Spacer(); Image(systemName: "pencil") } }
             }
         }.navigationTitle(SiteLabels.text(1, language))
-            .toolbar { Button { editing = SiteClient() } label: { Image(systemName: "plus") }.disabled(!store.available) }
+            .toolbar { Button { editing = SiteClient() } label: { Image(systemName: "plus") }.disabled(!store.available).accessibilityIdentifier("add-client") }
             .sheet(item: $editing) { SiteClientEditor(client: $0) }
     }
 }
@@ -131,7 +131,7 @@ struct SiteClientEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(SiteLabels.text(8, language), text: $client.name)
+                TextField(SiteLabels.text(8, language), text: $client.name).accessibilityIdentifier("client-name-field")
                 TextField(SiteLabels.text(9, language), text: $client.contact)
                 if store.archive.clients.contains(where: { $0.id == client.id }) {
                     Button(SiteLabels.text(35, language), role: .destructive) { deleting = true }
@@ -140,7 +140,7 @@ struct SiteClientEditor: View {
             .navigationTitle(SiteLabels.text(5, language))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(SiteLabels.text(15, language)) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(SiteLabels.text(14, language)) { if store.update({ SiteArchive.upsert(client, in: &$0.clients) }) { dismiss() } } }
+                ToolbarItem(placement: .confirmationAction) { Button(SiteLabels.text(14, language)) { if store.update({ SiteArchive.upsert(client, in: &$0.clients) }) { dismiss() } }.accessibilityIdentifier("save-client") }
             }
             .confirmationDialog(SiteLabels.text(35, language) + "?", isPresented: $deleting) {
                 Button(SiteLabels.text(35, language), role: .destructive) { if store.update({ try $0.removeClient(client.id) }) { dismiss() } }
