@@ -119,11 +119,11 @@ import Foundation
         precondition(savedCrew == crewBook)
         var neverSaved = SiteWorker()
         neverSaved.name = "Do not persist on overlap"
-        let snapshot = crewBook
+        let crewBeforeRejectedSave = crewBook
         do {
             try crewBook.addManualCrewShift(draftCrew, workerIDs: [lead.id], newWorker: neverSaved, projects: [project.id])
             fatalError("Overlapping shift was accepted")
-        } catch { precondition(crewBook == snapshot) }
+        } catch { precondition(crewBook == crewBeforeRejectedSave) }
 
         var clockFixture = SiteTimeBook()
         clockFixture.workers = [worker, second]
