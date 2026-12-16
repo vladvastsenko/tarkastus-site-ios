@@ -182,6 +182,13 @@ struct SiteArchive: Codable, Equatable {
     }
     mutating func removeProject(_ id: UUID) throws {
         guard !diary.contains(where: { $0.projectID == id }), !(timeBook?.shifts.contains(where: { $0.projectID == id }) ?? false), !(timeBook?.timers.contains(where: { $0.projectID == id }) ?? false), !(plan?.areas.contains(where: { $0.projectID == id }) ?? false), !(plan?.tasks.contains(where: { $0.projectID == id }) ?? false), !(finance?.estimates.contains(where: { $0.projectID == id }) ?? false), !(finance?.entries.contains(where: { $0.projectID == id }) ?? false), !(procurement?.purchases.contains(where: { $0.projectID == id }) ?? false), !(procurement?.moves.contains(where: { $0.projectID == id }) ?? false), !((procurement?.stockRules ?? []).contains(where: { $0.projectID == id })), !(safetyBook?.rounds.contains(where: { $0.projectID == id }) ?? false), !(safetyBook?.defects.contains(where: { $0.projectID == id }) ?? false) else { throw SiteDataError.referenced }
+        guard !(documents ?? []).contains(where: { $0.projectID == id }),
+              !(qualityBook?.handovers.contains(where: { $0.projectID == id }) ?? false),
+              !(qualityBook?.warranties.contains(where: { $0.projectID == id }) ?? false),
+              !(qualityBook?.checklists.contains(where: { $0.projectID == id }) ?? false),
+              !(qualityBook?.meetings.contains(where: { $0.projectID == id }) ?? false) else {
+            throw SiteDataError.referenced
+        }
         projects.removeAll { $0.id == id }
         if activeProjectID == id { activeProjectID = nil }
     }
