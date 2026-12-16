@@ -165,6 +165,33 @@ import Foundation
         precondition(quality.handovers[0].openAtDecision.count == 1)
         handover.title = "Changed"
         do { try quality.saveHandover(handover); fatalError("Changed locked decision") } catch {}
+
+        do { try quality.removeHandover(handover.id); fatalError("Finalized handover removed") } catch SiteDataError.referenced {}
+        var draftToRemove = SiteHandover(projectID: project.id)
+        draftToRemove.title = "Draft"; draftToRemove.participants = "Team"; draftToRemove.scope = "Site"
+        try quality.saveHandover(draftToRemove)
+        try quality.removeHandover(draftToRemove.id)
+        precondition(quality.handovers.map(\.id) == [handover.id])
+        var warrantyRemovalFixture = SiteWarranty(projectID: project.id)
+        warrantyRemovalFixture.title = "Warranty"; warrantyRemovalFixture.scope = "Site"
+        warrantyRemovalFixture.provider = "Contractor"; warrantyRemovalFixture.reference = "Contract"
+        var openEventFixture = SiteWarrantyEvent()
+        openEventFixture.correction = SiteCorrection(location: "Room", description: "Repair", action: "Correct", responsible: "Worker")
+        warrantyRemovalFixture.events = [openEventFixture]
+        try quality.saveWarranty(warrantyRemovalFixture)
+        warrantyRemovalFixture.events = []
+        try quality.saveWarranty(warrantyRemovalFixture)
+        precondition(quality.warranties.first(where: { $0.id == warrantyRemovalFixture.id })?.events.isEmpty == true)
+        try quality.removeWarranty(warrantyRemovalFixture.id)
+        openEventFixture.correction.closedDate = openEventFixture.date
+        openEventFixture.correction.verifiedBy = "Inspector"
+        openEventFixture.correction.closureNote = "Checked"
+        warrantyRemovalFixture.events = [openEventFixture]
+        try quality.saveWarranty(warrantyRemovalFixture)
+        do { try quality.removeWarranty(warrantyRemovalFixture.id); fatalError("Closed warranty evidence removed") } catch SiteDataError.referenced {}
+        warrantyRemovalFixture.events = []
+        do { try quality.saveWarranty(warrantyRemovalFixture); fatalError("Closed warranty event removed") } catch SiteDataError.referenced {}
+
         var checklistTemplate = SiteChecklistTemplate(); checklistTemplate.title = "Room"; checklistTemplate.raw = "Door\nFloor"
         var run = SiteChecklist(projectID: project.id, template: checklistTemplate)
         checklistTemplate.raw = "Changed"; run.checks[0] = true
