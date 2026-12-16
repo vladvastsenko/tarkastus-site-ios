@@ -14,6 +14,8 @@ targets:
     type: application
     platform: iOS
     sources: [TarkastusSite]
+    scheme:
+      testTargets: [TarkastusSiteTests]
     dependencies:
       - package: GoogleMobileAds
         product: GoogleMobileAds
@@ -41,4 +43,15 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Photograph construction work and document observations.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+  TarkastusSiteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [tests/ios]
+    dependencies:
+      - target: TarkastusSite
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fi.vladi.tarkastussite.tests
+        GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"

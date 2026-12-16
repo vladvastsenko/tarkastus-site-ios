@@ -54,6 +54,12 @@ jobs:
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate
       - run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build build
+      - name: Run actual PDF renderer regression tests on iOS Simulator
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime in sorted(d,reverse=True) for x in d[runtime] if x["name"].startswith("iPhone") and x.get("isAvailable",True)))')
+          xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath build test
+
       - name: Compile physical iPhone and iPad build (unsigned)
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.device_build)
         run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
