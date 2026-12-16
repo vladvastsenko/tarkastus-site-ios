@@ -17,6 +17,7 @@ final class SitePremium: ObservableObject {
 #endif
     private var listener: Task<Void, Never>?
     private var expirationTask: Task<Void, Never>?
+    private var refreshGeneration = UUID()
 
     var canUseLocalBackups: Bool { hasPremium }
 
@@ -54,6 +55,10 @@ final class SitePremium: ObservableObject {
     }
 
     func refresh() async {
+        // StoreKit refreshes may overlap on foreground, purchase and transaction updates.
+        // An older asynchronous result must never overwrite a newer entitlement.
+        let generation = UUID()
+        refreshGeneration = generation
         var active = false
         var latestExpiry: Date?
         for await result in StoreKit.Transaction.currentEntitlements {
@@ -67,11 +72,14 @@ final class SitePremium: ObservableObject {
                 latestExpiry = max(latestExpiry ?? date, date)
             }
         }
+        guard !Task.isCancelled, refreshGeneration == generation else { return }
         entitled = active
         entitlementLoaded = true
         expirationTask?.cancel()
-        if let latestExpiry {
-            let delay = max(1, latestExpiry.timeIntervalSinceNow + 1)
+        if active {
+            // During billing grace the original expiration can be in the past.
+            // Recheck periodically instead of retaining Premium indefinitely.
+            let delay = min(3600, max(1, latestExpiry.map { $0.timeIntervalSinceNow + 1 } ?? 3600))
             expirationTask = Task { [weak self] in
                 do { try await Task.sleep(nanoseconds: UInt64(min(delay, 31_536_000) * 1_000_000_000)) }
                 catch { return }
