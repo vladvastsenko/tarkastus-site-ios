@@ -5,12 +5,16 @@ import PDFKit
 final class PDFStabilityTests: XCTestCase {
     @MainActor func testActualDiaryPaginationAndEmptyFields() throws {
         var archive=SiteArchive()
-        var client=SiteClient();client.name="FIXTURE_CLIENT_84"
-        var project=SiteProject(clientID:client.id);project.name="FIXTURE_OBJECT_84"
+        var client=SiteClient();client.name="CLIENTZEBRA"
+        var project=SiteProject(clientID:client.id);project.name="OBJECTZEBRA"
         var diary=SiteDiary(projectID:project.id)
         diary.workerCount=0
         diary.weather=" "
-        diary.workPerformed=(0..<180).map{"FIXTURE_LINE_"+String($0)+" checked observation"}.joined(separator:"\n")+"\nFIXTURE_END_84"
+        // Alphabetic tokens avoid PDFKit's reordering of punctuation fragments.
+        // Every line has its own token so lost middle pages also fail the test.
+        let alphabet=Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        let tokens=(0..<180).map { "OBSERVATION"+String(alphabet[$0/26])+String(alphabet[$0%26])+"ZEBRA" }
+        diary.workPerformed=tokens.map{$0+" checked observation"}.joined(separator:"\n")+"\nENDZEBRA"
         archive.clients=[client];archive.projects=[project];archive.diary=[diary]
         let report=try SiteReportBuilder.build(.diary,archive:archive,projectID:project.id,language:"ru",currency:"EUR"){SiteLabels.text($0,"ru")}
         let bytes=try SiteReportPDF.render(report,a3:false,photoCount:4,language:"ru")
@@ -23,8 +27,13 @@ final class PDFStabilityTests: XCTestCase {
         print("Site PDF pages: \(pdf.pageCount), extracted text length: \(text.count), sample: \(text.prefix(300))")
         XCTAssertGreaterThan(text.trimmingCharacters(in:.whitespacesAndNewlines).count,100)
         XCTAssertGreaterThan(pdf.pageCount,1)
-        XCTAssertTrue(text.contains("FIXTURE_OBJECT_84"))
-        XCTAssertTrue(text.contains("FIXTURE_END_84"))
+        let compact=String(text.filter{!$0.isWhitespace})
+        XCTAssertTrue(compact.contains("OBJECTZEBRA"),"Object is absent")
+        XCTAssertTrue(compact.contains("ENDZEBRA"),"Last observation is absent")
+        let missing=tokens.filter{!compact.contains($0)}
+        XCTAssertTrue(missing.isEmpty,"Lost observation lines: "+missing.joined(separator:", "))
+        XCTAssertTrue(report.lines.contains(where:{$0.contains("OBJECTZEBRA")}))
+        XCTAssertFalse(report.lines.contains(where:{$0.hasPrefix(SiteLabels.text(25,"ru")+":") || $0.hasPrefix(SiteLabels.text(21,"ru")+":")}))
         XCTAssertTrue(report.lines.contains(SiteLabels.text(26,"ru")+": 0"))
         XCTAssertFalse(text.contains(SiteLabels.text(25,"ru")+":"))
         XCTAssertFalse(text.contains(SiteLabels.text(21,"ru")+":"))
