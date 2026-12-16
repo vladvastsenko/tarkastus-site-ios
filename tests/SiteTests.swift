@@ -86,6 +86,16 @@ import Foundation
         procurement.moves.append(move)
         try procurement.validate(projects: [project.id])
         precondition(procurement.balances(project: project.id).first?.quantity == 2)
+        var stockRule = SiteStockRule(projectID: project.id, material: "TILE", unit: "m2")
+        stockRule.minimum = "3"; stockRule.barcode = "0123456789012"
+        try procurement.saveRule(stockRule)
+        precondition(procurement.low(procurement.balances(project: project.id).first!))
+        precondition(procurement.rule(project: project.id, barcode: "0123456789012")?.id == stockRule.id)
+        var duplicate = SiteStockRule(projectID: project.id, material: "Other", unit: "pcs")
+        duplicate.barcode = stockRule.barcode
+        do { try procurement.saveRule(duplicate); fatalError("Duplicate barcode accepted") } catch {}
+        let legacy = try JSONDecoder().decode(SiteProcurement.self, from: Data("{\"suppliers\":[],\"purchases\":[],\"moves\":[]}".utf8))
+        precondition(legacy.stockRules == nil)
         move.id = UUID(); procurement.moves.append(move)
         do { try procurement.validate(projects: [project.id]); fatalError("Negative stock accepted") } catch {}
         var safety = SiteSafetyRound(projectID: project.id)

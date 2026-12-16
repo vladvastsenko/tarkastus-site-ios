@@ -87,6 +87,25 @@ struct SiteStockKey: Hashable {
         self.material = normalize(material); self.unit = normalize(unit)
     }
 }
+struct SiteStockRule: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var projectID: UUID
+    var material = ""
+    var unit = ""
+    var minimum = ""
+    var barcode = ""
+    var key: SiteStockKey { SiteStockKey(projectID: projectID, material: material, unit: unit) }
+    var valid: Bool {
+        !key.material.isEmpty && material.count <= 200 &&
+        !key.unit.isEmpty && unit.count <= 40 &&
+        (minimum.isEmpty || SiteMoney.decimal(minimum) != nil) &&
+        Self.validBarcode(barcode)
+    }
+    static func validBarcode(_ code: String) -> Bool {
+        code.isEmpty || (code.count <= 256 && code == code.trimmingCharacters(in: .whitespacesAndNewlines) &&
+            !code.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) })
+    }
+}
 struct SiteStockBalance: Identifiable {
     var id: SiteStockKey { key }
     let key: SiteStockKey
@@ -96,6 +115,8 @@ struct SiteProcurement: Codable, Equatable {
     var suppliers: [SiteSupplier] = []
     var purchases: [SitePurchase] = []
     var moves: [SiteStockMove] = []
+    // Optional for compatibility with existing archives and backups.
+    var stockRules: [SiteStockRule]? = nil
     private struct Movement {
         let key: SiteStockKey
         let date: String
@@ -110,11 +131,43 @@ struct SiteProcurement: Codable, Equatable {
         }
     }
     func balances(project: UUID, through: String = SiteDate.key(Date())) -> [SiteStockBalance] {
-        Dictionary(grouping: movements.filter { $0.key.projectID == project && $0.date <= through }, by: \.key).map { key, rows in
-            SiteStockBalance(key: key, quantity: rows.reduce(Decimal.zero) { $0 + $1.quantity })
-        }.sorted { ($0.key.material, $0.key.unit) < ($1.key.material, $1.key.unit) }
+        var quantities = Dictionary(grouping: movements.filter { $0.key.projectID == project && $0.date <= through }, by: \.key)
+            .mapValues { $0.reduce(Decimal.zero) { $0 + $1.quantity } }
+        for rule in stockRules ?? [] where rule.projectID == project {
+            if quantities[rule.key] == nil { quantities[rule.key] = 0 }
+        }
+        return quantities.map { SiteStockBalance(key: $0.key, quantity: $0.value) }
+            .sorted { ($0.key.material, $0.key.unit) < ($1.key.material, $1.key.unit) }
+    }
+    func rule(for key: SiteStockKey) -> SiteStockRule? {
+        (stockRules ?? []).first { $0.key == key }
+    }
+    func rule(project: UUID, barcode: String) -> SiteStockRule? {
+        guard !barcode.isEmpty else { return nil }
+        return (stockRules ?? []).first { $0.projectID == project && $0.barcode == barcode }
+    }
+    func low(_ balance: SiteStockBalance) -> Bool {
+        guard let rule = rule(for: balance.key), let minimum = SiteMoney.decimal(rule.minimum), minimum > 0 else { return false }
+        return balance.quantity < minimum
+    }
+    mutating func saveRule(_ rule: SiteStockRule) throws {
+        guard rule.valid else { throw SiteDataError.invalid }
+        var rules = stockRules ?? []
+        guard !rules.contains(where: {
+            $0.id != rule.id && ($0.key == rule.key ||
+                (!rule.barcode.isEmpty && $0.projectID == rule.projectID && $0.barcode == rule.barcode))
+        }) else { throw SiteDataError.invalid }
+        rules.removeAll { $0.id == rule.id }
+        if !rule.barcode.isEmpty || !rule.minimum.isEmpty { rules.append(rule) }
+        stockRules = rules.isEmpty ? nil : rules
     }
     func validate(projects: Set<UUID>) throws {
+        let rules = stockRules ?? []
+        guard Set(rules.map(\.id)).count == rules.count, Set(rules.map(\.key)).count == rules.count,
+              rules.allSatisfy({ projects.contains($0.projectID) && $0.valid }) else { throw SiteDataError.invalid }
+        for group in Dictionary(grouping: rules.filter { !$0.barcode.isEmpty }, by: \.projectID).values {
+            guard Set(group.map(\.barcode)).count == group.count else { throw SiteDataError.invalid }
+        }
         let supplierIDs = Set(suppliers.map(\.id))
         guard supplierIDs.count == suppliers.count, suppliers.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               Set(purchases.map(\.id)).count == purchases.count, Set(moves.map(\.id)).count == moves.count,
