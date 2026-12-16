@@ -93,6 +93,9 @@ struct SiteTimeBook: Codable, Equatable {
     var workers: [SiteWorker] = []
     var shifts: [SiteShift] = []
     var timers: [SiteTimer] = []
+    // Optional for backwards-compatible decoding; older archives keep all saved shifts unchanged.
+    var stoppedForReview: [SiteShift]? = nil
+    var reviews: [SiteShift] { stoppedForReview ?? [] }
     static func validRate(_ raw: String) -> Bool {
         if raw.isEmpty { return true }
         let s = raw.replacingOccurrences(of: ",", with: ".")
@@ -112,8 +115,13 @@ struct SiteTimeBook: Codable, Equatable {
               Set(timers.map(\.id)).count == timers.count,
               Set(timers.map(\.workerID)).count == timers.count,
               Set(shifts.map(\.id)).isDisjoint(with: timers.map(\.id)),
+              Set(reviews.map(\.id)).count == reviews.count,
+              Set(reviews.map(\.workerID)).count == reviews.count,
+              Set(reviews.map(\.id)).isDisjoint(with: shifts.map(\.id)),
+              Set(reviews.map(\.id)).isDisjoint(with: timers.map(\.id)),
+              Set(reviews.map(\.workerID)).isDisjoint(with: timers.map(\.workerID)),
               workers.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Self.validRate($0.hourlyRate) && Self.currencies.contains($0.currency) }),
-              shifts.allSatisfy({ ids.contains($0.workerID) && projects.contains($0.projectID) && $0.valid }),
+              (shifts + reviews).allSatisfy({ ids.contains($0.workerID) && projects.contains($0.projectID) && $0.valid }),
               timers.allSatisfy({ ids.contains($0.workerID) && projects.contains($0.projectID) && $0.valid }) else { throw SiteDataError.invalid }
         let sorted = shifts.sorted { $0.start < $1.start }
         var ends: [UUID: Date] = [:]
@@ -128,7 +136,7 @@ struct SiteTimeBook: Codable, Equatable {
     mutating func start(_ ids: Set<UUID>, project: UUID, clock: SiteClock, areaID: UUID? = nil, taskID: UUID? = nil) throws {
         guard !ids.isEmpty else { throw SiteDataError.invalid }
         try reconcile(clock)
-        guard ids.allSatisfy({ id in workers.contains(where: { $0.id == id }) && !timers.contains(where: { $0.workerID == id }) && !shifts.contains(where: { $0.workerID == id && $0.end > clock.wall }) }) else { throw SiteDataError.invalid }
+        guard ids.allSatisfy({ id in workers.contains(where: { $0.id == id }) && !timers.contains(where: { $0.workerID == id }) && !reviews.contains(where: { $0.workerID == id }) && !shifts.contains(where: { $0.workerID == id && $0.end > clock.wall }) }) else { throw SiteDataError.invalid }
         timers += workers.filter { ids.contains($0.id) }.map { SiteTimer(worker: $0, projectID: project, clock: clock, areaID: areaID, taskID: taskID) }
     }
     mutating func pause(_ id: UUID, clock: SiteClock) throws {
@@ -140,9 +148,24 @@ struct SiteTimeBook: Codable, Equatable {
     mutating func stop(_ id: UUID, clock: SiteClock) throws {
         guard let i = timers.firstIndex(where: { $0.id == id }) else { return }
         let shift = try timers[i].completed(clock)
-        guard !shifts.contains(where: { $0.overlaps(shift) }) else { throw SiteDataError.invalid }
-        shifts.append(shift)
+        stoppedForReview = reviews + [shift]
         timers.remove(at: i)
+    }
+    mutating func confirmReview(_ edited: SiteShift, projects: Set<UUID>) throws {
+        guard let original = reviews.first(where: { $0.id == edited.id }),
+              edited.workerID == original.workerID, edited.projectID == original.projectID,
+              edited.areaID == original.areaID, edited.taskID == original.taskID,
+              edited.hourlyRate == original.hourlyRate, edited.currency == original.currency,
+              edited.autoStopped == original.autoStopped else { throw SiteDataError.invalid }
+        var next = self
+        next.stoppedForReview = next.reviews.filter { $0.id != edited.id }
+        next.shifts.append(edited)
+        try next.validate(projects: projects)
+        self = next
+    }
+    mutating func discardReview(_ id: UUID) throws {
+        guard reviews.contains(where: { $0.id == id }) else { throw SiteDataError.invalid }
+        stoppedForReview = reviews.filter { $0.id != id }
     }
     mutating func reconcile(_ clock: SiteClock) throws {
         // A clock anomaly on one worker must not block automatic completion
@@ -165,7 +188,7 @@ struct SiteTimeBook: Codable, Equatable {
             }
             return true
         }
-        guard shifts.allSatisfy({ valid($0.projectID,$0.areaID,$0.taskID) }),
+        guard (shifts + reviews).allSatisfy({ valid($0.projectID,$0.areaID,$0.taskID) }),
               timers.allSatisfy({ valid($0.projectID,$0.areaID,$0.taskID) }) else { throw SiteDataError.invalid }
     }
     func workersOnSite(day: String, calendar: Calendar = SiteDate.localGregorian, clock: SiteClock = .now) -> Int {
@@ -173,7 +196,7 @@ struct SiteTimeBook: Codable, Equatable {
         return Set(active).count
     }
     mutating func removeWorker(_ id: UUID) throws {
-        guard !shifts.contains(where: { $0.workerID == id }), !timers.contains(where: { $0.workerID == id }) else { throw SiteDataError.referenced }
+        guard !shifts.contains(where: { $0.workerID == id }), !reviews.contains(where: { $0.workerID == id }), !timers.contains(where: { $0.workerID == id }) else { throw SiteDataError.referenced }
         workers.removeAll { $0.id == id }
     }
 }
