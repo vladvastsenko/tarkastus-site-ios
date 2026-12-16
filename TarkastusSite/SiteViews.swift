@@ -19,7 +19,9 @@ struct SiteMonthCalendar: View {
         return Array(names[n...] + names[..<n])
     }
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(SiteLabels.text(346, language)).font(.headline)
+            todayAgenda
             HStack {
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless)
                 Spacer()
@@ -64,6 +66,35 @@ struct SiteMonthCalendar: View {
         }
         .sheet(item: $editing) { SiteEventEditor(event: $0) }
     }
+    // Android Home promotes only user-entered events for today. Project deadlines
+    // are still visible as grid dots and in the selected day's details below.
+    @ViewBuilder private var todayAgenda: some View {
+        let events = store.archive.events(on: SiteDate.key(Date()))
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(SiteLabels.text(57, language)).font(.subheadline.bold())
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(events) { event in
+                    Button { editing = event } label: {
+                        HStack(spacing: 8) {
+                            Text(event.time).monospacedDigit()
+                            Text(event.title)
+                            Spacer()
+                            if event.reminderMinutes != nil {
+                                Image(systemName: "clock").accessibilityHidden(true)
+                            }
+                            Image(systemName: "pencil").accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .accessibilityIdentifier("site-home-today-agenda")
+        }
+    }
+
     private func move(_ step: Int) { month = calendar.date(byAdding: .month, value: step, to: month) ?? month }
 }
 struct SiteEventEditor: View {
