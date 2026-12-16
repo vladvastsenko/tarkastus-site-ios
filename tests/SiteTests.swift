@@ -184,6 +184,16 @@ import Foundation
         reportArchive.diary = [SiteDiary(projectID: project.id, date: "2026-12-15", workPerformed: "Installed door")]
         let report = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-15", to: "2026-12-15") { String($0) }
         precondition(report.lines.contains(where: { $0.contains("Installed door") }))
+        precondition(!report.lines.contains(where:{$0.hasPrefix("25:") || $0.hasPrefix("21:") || $0.hasPrefix("26:")}))
+        reportArchive.diary[0].workerCount=0
+        let zeroReport=try SiteReportBuilder.build(.diary,archive:reportArchive,projectID:project.id,language:"en",currency:"EUR"){String($0)}
+        precondition(zeroReport.lines.contains("26: 0"))
+        var meetingArchive=reportArchive
+        var qualityForMeeting=SiteQualityBook()
+        var emptyMeeting=SiteMeeting(projectID:project.id);emptyMeeting.title="Coordination";emptyMeeting.participants="Inspector";emptyMeeting.agenda="   ";emptyMeeting.decisions=""
+        qualityForMeeting.meetings=[emptyMeeting];meetingArchive.qualityBook=qualityForMeeting
+        let meetingReport=try SiteReportBuilder.build(.meetings,archive:meetingArchive,projectID:project.id,language:"en",currency:"EUR"){String($0)}
+        precondition(!meetingReport.lines.contains(where:{$0.hasPrefix("Agenda:") || $0.hasPrefix("Decisions:")}))
         do { _ = try SiteReportBuilder.build(.diary, archive: reportArchive, projectID: project.id, language: "en", currency: "EUR", from: "2026-12-16") { String($0) }; fatalError("Empty report accepted") } catch {}
         var pdfLayout = SitePDFLayout()
         pdfLayout.placements[.company] = SitePDFPlacement(enabled: true, right: true, bottom: false, pages: .first)

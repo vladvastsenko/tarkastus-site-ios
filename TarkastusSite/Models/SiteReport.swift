@@ -42,8 +42,11 @@ enum SiteReportBuilder {
               (from.isEmpty || to.isEmpty || from <= to), SiteMoney.currencies.contains(currency) else { throw SiteDataError.invalid }
         let title = kind.title(language: language, label: label)
         var content = SiteReportContent(title: title)
-        func add(_ value: String) { if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { content.lines.append(value) } }
-        func field(_ key: Int, _ value: String) { if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { add(label(key) + ": " + value) } }
+        func present(_ value:String)->Bool { !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+        func add(_ value: String) { if present(value) { content.lines.append(value) } }
+        func namedField(_ name:String,_ value:String) { if present(value) { add(name+": "+value) } }
+        func field(_ key: Int, _ value: String) { namedField(label(key),value) }
+        func joined(_ values:[String],separator:String=" · ")->String { values.filter(present).joined(separator:separator) }
         func money(_ n: Decimal) -> String { SiteMoney.display(n, currency) }
         func number(_ n: Decimal) -> String { NSDecimalNumber(decimal: n).stringValue }
         func inPeriod(_ day: String) -> Bool { (from.isEmpty || day >= from) && (to.isEmpty || day <= to) }
@@ -51,24 +54,24 @@ enum SiteReportBuilder {
         func evidence(_ list: [SitePhoto]?, _ name: String) {
             guard includePhotos, let items = list, !items.isEmpty else { return }
             let n = content.photos.count + 1
-            content.photos.append(.init(title: "#\(n) " + name, items: items))
-            add(label(33) + " #\(n): " + name)
-            for (i,p) in items.enumerated() { if !p.caption.isEmpty { add("\(n).\(i+1) " + p.caption) } }
+            content.photos.append(.init(title: joined(["#\(n)",name],separator:" "), items: items))
+            add(joined([label(33) + " #\(n)",name],separator:": "))
+            for (i,p) in items.enumerated() where present(p.caption) { add("\(n).\(i+1) " + p.caption) }
         }
         func correction(_ c: SiteCorrection, context: String) {
             field(157, c.location); field(177, c.description); field(178, c.action); field(31, c.responsible)
             field(179, c.dueDate); field(66, c.closedDate.isEmpty ? label(183) : label(70))
             field(181, c.closedDate); field(215, c.verifiedBy); field(182, c.closureNote)
-            evidence(c.beforePhotos, context + " · " + c.location + " · " + label(187))
-            evidence(c.afterPhotos, context + " · " + c.location + " · " + label(188))
+            evidence(c.beforePhotos, joined([context,c.location,label(187)]))
+            evidence(c.afterPhotos, joined([context,c.location,label(188)]))
         }
         add(title)
         field(6, project.name)
-        add([project.street, project.city].filter { !$0.isEmpty }.joined(separator: ", "))
+        add(joined([project.street,project.city],separator:", "))
         field(5, archive.clients.first(where: { $0.id == project.clientID })?.name ?? "")
         if includeProfile {
             let p = archive.profile
-            field(331, [p.firstName,p.lastName].filter { !$0.isEmpty }.joined(separator: " "))
+            field(331, joined([p.firstName,p.lastName],separator:" "))
             field(334, p.role); add(p.company); add(p.businessID); add(p.address); add(p.phone); add(p.email)
         }
         if kind == .diary || kind == .time {
@@ -141,13 +144,13 @@ enum SiteReportBuilder {
         case .safety:
             for r in (archive.safetyBook?.rounds ?? []).filter({ $0.projectID == projectID }) {
                 records += 1; add("\n"+r.date+" · "+r.method.rawValue); field(175,r.participants); field(176,r.scope); field(21,r.notes)
-                field(158,String(r.correct)); field(159,String(r.incorrect)); field(160,r.score.map { number($0)+"%" } ?? "—")
+                field(158,String(r.correct)); field(159,String(r.incorrect)); field(160,r.score.map { number($0)+"%" } ?? "")
                 for c in r.counts { add(c.zone+" · "+label(r.method.label(c.category))+" · "+String(c.correct)+" / "+String(c.incorrect)) }
                 for f in r.findings {
                     field(110,label(r.method.label(f.category))); field(157,f.zone); field(177,f.description); field(178,f.action); field(31,f.responsible)
                     if f.immediateDanger { add(label(180)) }
                     field(179,f.dueDate); field(181,f.closedDate); field(182,f.closureNote)
-                    evidence(f.beforePhotos,f.zone+" · "+label(187)); evidence(f.afterPhotos,f.zone+" · "+label(188))
+                    evidence(f.beforePhotos,joined([f.zone,label(187)])); evidence(f.afterPhotos,joined([f.zone,label(188)]))
                 }
             }
             add(label(185))
@@ -182,8 +185,8 @@ enum SiteReportBuilder {
         case .meetings:
             for m in (archive.qualityBook?.meetings ?? []).filter({ $0.projectID == projectID }) {
                 records += 1; add("\n"+m.title+" · "+m.date); field(175,m.participants)
-                add(SitePDFWords.text(5,language)+": "+m.agenda)
-                add(SitePDFWords.text(6,language)+": "+m.decisions); field(21,m.notes)
+                namedField(SitePDFWords.text(5,language),m.agenda)
+                namedField(SitePDFWords.text(6,language),m.decisions); field(21,m.notes)
             }
         }
         guard records > 0 else { throw SiteDataError.invalid }
