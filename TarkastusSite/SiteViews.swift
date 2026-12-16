@@ -263,6 +263,7 @@ struct SiteSettingsView: View {
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
         Form {
+            NavigationLink { SiteUserGuide(language: language) } label: { Label(SiteUserGuide.title(language), systemImage: "book") }
             Section(t(321)) {
                 TextField(t(322), text: $profile.firstName)
                 TextField(t(323), text: $profile.lastName)
