@@ -60,6 +60,19 @@ import Foundation
         try book.reconcile(clock(60000))
         precondition(book.timers.isEmpty && book.shifts[1].autoStopped && book.shifts[1].worked == 43200)
         try book.validate(projects: [project.id])
+        // One clock-invalid worker must not block other workers' 12-hour cap.
+        var clockFixture = SiteTimeBook()
+        clockFixture.workers = [worker, second]
+        try clockFixture.start([worker.id, second.id], project: project.id, clock: clock(0))
+        let invalidIndex = clockFixture.timers.firstIndex { $0.workerID == worker.id }!
+        clockFixture.timers[invalidIndex].anchor = start.addingTimeInterval(70_000)
+        clockFixture.timers[invalidIndex].uptime = 70_100
+        try clockFixture.reconcile(clock(50_000))
+        precondition(clockFixture.timers.count == 1 && clockFixture.timers[0].workerID == worker.id)
+        precondition(clockFixture.shifts.count == 1 && clockFixture.shifts[0].workerID == second.id)
+        precondition(clockFixture.shifts[0].autoStopped && clockFixture.shifts[0].worked == 43_200)
+        try clockFixture.validate(projects: [project.id])
+
         do { try book.removeWorker(worker.id); fatalError("Referenced worker deleted") } catch {}
         var overlapping = book.shifts[0]; overlapping.id = UUID()
         book.shifts.append(overlapping)
