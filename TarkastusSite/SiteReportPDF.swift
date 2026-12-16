@@ -82,6 +82,7 @@ enum SiteReportPDF {
             func begin() {
                 context.beginPage(); index += 1
                 UIColor.white.setFill(); UIRectFill(page)
+                UIColor.black.setFill()
                 let style: [NSAttributedString.Key:Any] = [.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.darkGray]
                 (("Tarkastus Site · "+report.title) as NSString).draw(in:CGRect(x:36,y:22,width:page.width-72,height:24),withAttributes:style)
                 if layout.pageNumbers { ("\(index)/\(total)" as NSString).draw(at:CGPoint(x:36,y:page.height-28),withAttributes:style) }
@@ -110,6 +111,8 @@ enum SiteReportPDF {
                 let frame=CTFramesetterCreateFrame(setter,range,path,nil)
                 let cg=context.cgContext
                 cg.saveGState(); cg.textMatrix = .identity
+                cg.setFillColor(UIColor.black.cgColor)
+                cg.setTextDrawingMode(.fill)
                 cg.translateBy(x:rect.minX,y:rect.maxY); cg.scaleBy(x:1,y:-1)
                 CTFrameDraw(frame,cg); cg.restoreGState()
             }
@@ -119,7 +122,7 @@ enum SiteReportPDF {
             for (groupIndex,group) in report.photos.enumerated() {
                 for start in stride(from:0,to:group.items.count,by:photoCount) {
                     begin()
-                    (group.title as NSString).draw(in:CGRect(x:rect.minX,y:rect.minY,width:rect.width,height:28),withAttributes:[.font:UIFont.boldSystemFont(ofSize:11)])
+                    (group.title as NSString).draw(in:CGRect(x:rect.minX,y:rect.minY,width:rect.width,height:28),withAttributes:[.font:UIFont.boldSystemFont(ofSize:11),.foregroundColor:UIColor.black])
                     for i in start..<min(start+photoCount,group.items.count) {
                         do {
                             let photo=group.items[i]
@@ -135,7 +138,7 @@ enum SiteReportPDF {
                                 output=decoded
                             } else { output=image }
                             output.draw(in:CGRect(x:box.midX-size.width/2,y:box.midY-size.height/2,width:size.width,height:size.height))
-                            ("\(groupIndex+1).\(i+1)" as NSString).draw(at:CGPoint(x:box.minX,y:box.maxY+3),withAttributes:[.font:UIFont.systemFont(ofSize:10)])
+                            ("\(groupIndex+1).\(i+1)" as NSString).draw(at:CGPoint(x:box.minX,y:box.maxY+3),withAttributes:[.font:UIFont.systemFont(ofSize:10),.foregroundColor:UIColor.black])
                         } catch { failure=error; return }
                     }
                 }
