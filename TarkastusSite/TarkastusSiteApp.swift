@@ -171,21 +171,7 @@ struct SiteHome: View {
                     Label(language == "ru" ? "Без интернета: только просмотр. Premium — работа офлайн." : language == "fi" ? "Ilman verkkoa: vain katselu. Premium toimii offline." : "Offline: read only. Premium supports offline work.", systemImage: "wifi.slash").font(.caption)
                 }
             }
-            Section(t(57)) {
-                ForEach(store.archive.events(on: SiteDate.key(Date()))) { event in
-                    HStack { Text(event.time).monospacedDigit(); Text(event.title) }
-                }
-                ForEach(store.archive.plan?.deadlines(SiteDate.key(Date())) ?? []) { task in
-                    Label(task.title, systemImage: "checklist").font(.callout)
-                }
-                ForEach(Array((store.archive.safetyBook?.deadlines(SiteDate.key(Date())) ?? []).enumerated()), id: \.offset) { _, title in
-                    Label(title, systemImage: "exclamationmark.triangle").font(.callout)
-                }
-                ForEach(Array((store.archive.qualityBook?.deadlines(SiteDate.key(Date())) ?? []).enumerated()), id: \.offset) { _, title in
-                    Label(title, systemImage: "doc.text").font(.callout)
-                }
-                SiteMonthCalendar()
-            }
+            Section { SiteMonthCalendar() }
             Section(t(273)) {
                 LabeledContent(t(26), value: String(store.archive.timeBook?.workersOnSite(day: SiteDate.key(Date())) ?? 0))
                 Picker(t(273), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
