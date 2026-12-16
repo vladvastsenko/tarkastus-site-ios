@@ -16,7 +16,7 @@ struct SitePDFLayoutView: View {
     var body: some View {
         Form {
             Section(t(333)) {
-                TextField(t(337), text: $layout.header, axis: .vertical)
+                TextField(t(337), text: $layout.header, axis: .vertical).accessibilityIdentifier("pdf-layout-header")
                 TextField(t(338), text: $layout.footer, axis: .vertical)
                 SitePhotoField(photos: Binding(get: { layout.logo }, set: { layout.logo = $0.map { Array($0.suffix(1)) } }), label: 336)
                 if let signature = layout.signature, let data = try? SitePhotoStore.read(signature), let image = UIImage(data: data) {

@@ -305,7 +305,7 @@ struct SiteSettingsView: View {
                 TextField(t(358), text: $profile.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 TextField("Address", text: $profile.address)
             }
-            NavigationLink { SitePDFLayoutView(layout: Binding(get: { profile.pdfLayout ?? SitePDFLayout() }, set: { profile.pdfLayout = $0 })) } label: { Label(t(333), systemImage: "doc.text") }
+            NavigationLink { SitePDFLayoutView(layout: Binding(get: { profile.pdfLayout ?? SitePDFLayout() }, set: { profile.pdfLayout = $0 })) } label: { Label(t(333), systemImage: "doc.text") }.accessibilityIdentifier("settings-pdf-layout")
             Picker(t(22), selection: $language) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(23), selection: $profile.documentLanguage) { ForEach(SiteLabels.languages, id: \.self) { Text(SiteLabels.languageName($0)).tag($0) } }
             Picker(t(107), selection: $profile.currency) { ForEach(SiteMoney.currencies, id: \.self) { Text($0).tag($0) } }
@@ -314,7 +314,9 @@ struct SiteSettingsView: View {
                 Button(SiteAdsPrivacyWords.label(language)) { Task { await ads.privacyOptions(premium:premium,network:network) } }
             }
             NavigationLink("Premium") { SitePremiumView() }
-            NavigationLink("Google Drive") { SiteDriveView() }
+            if premium.hasPremium {
+                NavigationLink("Google Drive") { SiteDriveView() }.accessibilityIdentifier("settings-drive")
+            }
         }.navigationTitle(t(4))
             .toolbar { Button(t(14)) { if store.update({ $0.profile = profile }) { dismiss() } }.disabled(!store.available) }
     }

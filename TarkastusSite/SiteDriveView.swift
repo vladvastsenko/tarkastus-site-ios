@@ -35,7 +35,9 @@ struct SiteDriveView: View {
     var body:some View {
         Form {
             Section("Google Drive") {
-                Link("Open Google Drive",destination:URL(string:"https://drive.google.com/drive/my-drive")!)
+                if premium.canUseDrive {
+                    Link("Open Google Drive",destination:URL(string:"https://drive.google.com/drive/my-drive")!)
+                }
                 if !premium.hasPremium {NavigationLink("Premium"){SitePremiumView()}}
                 else if !enabled {Text("A separate Site iOS OAuth client is required. Production connection is disabled.").font(.caption)}
                 else { connection }
@@ -51,7 +53,11 @@ struct SiteDriveView: View {
                     Text("Only the selected saved PDF is sent. No editable records or personal backups are shared.").font(.caption)
                 }
             }
-            NavigationLink(SiteLabels.text(371, UserDefaults.standard.string(forKey:"siteLanguage") ?? "en")) { SiteBackupView(driveClient: enabled && !email.isEmpty ? { try await client() } : nil) }
+            if premium.canUseLocalBackups {
+                NavigationLink(SiteLabels.text(371, UserDefaults.standard.string(forKey:"siteLanguage") ?? "en")) {
+                    SiteBackupView(driveClient: enabled && !email.isEmpty ? { try await client() } : nil)
+                }.accessibilityIdentifier("drive-personal-backups")
+            }
             if busy {ProgressView()}
             if !notice.isEmpty {Text(notice).font(.caption)}
         }.navigationTitle("Google Drive").disabled(busy)

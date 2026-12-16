@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, work/site-ios-parity-integration]
   workflow_dispatch:
     inputs:
       device_build:
