@@ -172,6 +172,30 @@ struct SiteTimeBook: Codable, Equatable {
         let active = timers.filter { SiteDate.key($0.start,calendar:calendar) <= day && SiteDate.key(clock.wall,calendar:calendar) == day }.map(\.workerID)
         return Set(active).count
     }
+    /// One local transaction for all chosen workers; partial overlap failures write nothing.
+    mutating func addManualCrewShift(_ template: SiteShift, workerIDs: Set<UUID>, newWorker: SiteWorker?,
+                                     projects: Set<UUID>) throws {
+        var next = self
+        var selected = workerIDs
+        if let newWorker {
+            guard !next.workers.contains(where: { $0.id == newWorker.id }) else { throw SiteDataError.invalid }
+            next.workers.append(newWorker)
+            selected.insert(newWorker.id)
+        }
+        let members = next.workers.filter { selected.contains($0.id) }
+        guard !selected.isEmpty, members.count == selected.count else { throw SiteDataError.invalid }
+        for worker in members {
+            var shift = template
+            shift.id = UUID()
+            shift.workerID = worker.id
+            shift.hourlyRate = worker.hourlyRate
+            shift.currency = worker.currency
+            shift.autoStopped = false
+            next.shifts.append(shift)
+        }
+        try next.validate(projects: projects)
+        self = next
+    }
     mutating func removeWorker(_ id: UUID) throws {
         guard !shifts.contains(where: { $0.workerID == id }), !timers.contains(where: { $0.workerID == id }) else { throw SiteDataError.referenced }
         workers.removeAll { $0.id == id }
