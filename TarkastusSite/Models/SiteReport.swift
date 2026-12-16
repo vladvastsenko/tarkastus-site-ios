@@ -190,3 +190,53 @@ enum SiteReportBuilder {
         return content
     }
 }
+
+
+// The customer package deliberately excludes internal estimates, time and expense
+// records. No signatures or personal profile fields are added automatically.
+enum SiteBundlePolicy {
+    struct Choice: Identifiable {
+        let kind: SiteReportKind
+        let currency: String
+        var recordID: UUID? = nil
+        var recordTitle: String = ""
+        var id: String { kind.rawValue + "-" + currency + (recordID.map { "-" + $0.uuidString } ?? "") }
+    }
+    static func choices(_ archive: SiteArchive, project: UUID, internalArchive: Bool) -> [Choice] {
+        let quality = archive.qualityBook ?? SiteQualityBook()
+        var result = quality.handovers.filter { $0.projectID == project && (internalArchive || $0.decision != .draft) }.map {
+            Choice(kind:.handover,currency:"EUR",recordID:$0.id,recordTitle:$0.title)
+        }
+        result += quality.warranties.filter { $0.projectID == project }.map {
+            Choice(kind:.warranty,currency:"EUR",recordID:$0.id,recordTitle:$0.title)
+        }
+        guard internalArchive else { return result }
+        func add(_ kind: SiteReportKind, _ present: Bool) {
+            if present { result.append(Choice(kind:kind,currency:"EUR")) }
+        }
+        add(.diary,archive.diary.contains{$0.projectID==project})
+        add(.time,(archive.timeBook?.shifts ?? []).contains{$0.projectID==project})
+        add(.tasks,(archive.plan?.tasks ?? []).contains{$0.projectID==project})
+        add(.safety,(archive.safetyBook?.rounds ?? []).contains{$0.projectID==project})
+        add(.defects,(archive.safetyBook?.defects ?? []).contains{$0.projectID==project})
+        add(.stock,!(archive.procurement?.balances(project:project) ?? []).isEmpty)
+        add(.checklists,quality.checklists.contains{$0.projectID==project})
+        add(.meetings,quality.meetings.contains{$0.projectID==project})
+        for currency in SiteMoney.currencies {
+            if (archive.finance?.entries ?? []).contains(where:{$0.projectID==project && $0.currency==currency}) { result.append(Choice(kind:.finance,currency:currency)) }
+            if (archive.finance?.estimates ?? []).contains(where:{$0.projectID==project && $0.currency==currency}) { result.append(Choice(kind:.estimates,currency:currency)) }
+            if (archive.procurement?.purchases ?? []).contains(where:{$0.projectID==project && $0.currency==currency}) { result.append(Choice(kind:.purchases,currency:currency)) }
+        }
+        return result
+    }
+    static func report(_ choice: Choice, archive: SiteArchive, project: UUID, internalArchive: Bool,
+                       language: String, photos: Bool, label: (Int) -> String) throws -> SiteReportContent {
+        guard choices(archive,project:project,internalArchive:internalArchive).contains(where:{$0.id==choice.id}) else {throw SiteDataError.invalid}
+        var filtered = archive
+        if let id=choice.recordID {
+            if choice.kind == .handover { filtered.qualityBook?.handovers.removeAll { $0.id != id } }
+            if choice.kind == .warranty { filtered.qualityBook?.warranties.removeAll { $0.id != id } }
+        }
+        return try SiteReportBuilder.build(choice.kind,archive:filtered,projectID:project,language:language,currency:choice.currency,includePhotos:photos,label:label)
+    }
+}

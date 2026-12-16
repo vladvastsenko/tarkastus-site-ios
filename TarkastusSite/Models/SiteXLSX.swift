@@ -71,10 +71,18 @@ enum SiteXLSX {
         u16(UInt16(truncatingIfNeeded: n), &d); u16(UInt16(truncatingIfNeeded: n >> 16), &d)
     }
     private static func zip(_ entries: [(String, String)]) throws -> Data {
+        try zipData(entries.map { ($0.0, Data($0.1.utf8)) })
+    }
+    static func zipData(_ entries: [(String, Data)]) throws -> Data {
+        guard !entries.isEmpty, entries.count <= 202, Set(entries.map { $0.0 }).count == entries.count else { throw Failure.invalid }
         var data = Data(), directory = Data()
-        for (path, xml) in entries {
-            let name = Data(path.utf8), body = Data(xml.utf8)
-            guard body.count <= 48 * 1024 * 1024, data.count <= 64 * 1024 * 1024 else { throw Failure.tooLarge }
+        let limit = 64 * 1024 * 1024
+        for (path, body) in entries {
+            let name = Data(path.utf8)
+            guard !path.isEmpty, name.count <= 240, !path.hasPrefix("/"), !path.contains("\\"),
+                  path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
+                  name.allSatisfy({ $0 >= 32 && $0 < 127 }) else { throw Failure.invalid }
+            guard body.count <= limit, data.count <= limit - body.count - name.count - 30 else { throw Failure.tooLarge }
             let offset = UInt32(data.count), size = UInt32(body.count), crc = crc32(body), length = UInt16(name.count)
             u32(0x04034b50, &data); u16(20, &data); u16(0, &data); u16(0, &data)
             u16(0, &data); u16(33, &data); u32(crc, &data); u32(size, &data); u32(size, &data)
@@ -85,6 +93,7 @@ enum SiteXLSX {
             u16(length, &directory); u16(0, &directory); u16(0, &directory); u16(0, &directory); u16(0, &directory)
             u32(0, &directory); u32(offset, &directory); directory.append(name)
         }
+        guard data.count <= limit - directory.count - 22 else { throw Failure.tooLarge }
         let offset = UInt32(data.count), count = UInt16(entries.count), size = UInt32(directory.count)
         data.append(directory)
         u32(0x06054b50, &data); u16(0, &data); u16(0, &data); u16(count, &data); u16(count, &data)

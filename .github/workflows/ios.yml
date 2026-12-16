@@ -40,6 +40,10 @@ jobs:
               assert root.find(".//s:c[@r='B2']/s:v", ns).text == "7.5"
               assert root.find(".//s:c[@r='A3']/s:is/s:t", ns).text == "=1+1"
               assert not root.findall(".//s:f", ns)
+          with zipfile.ZipFile(sys.argv[1]+".zip") as z:
+              assert z.testzip() is None
+              assert z.namelist() == ["00-index.pdf","001-diary.pdf","SHA256SUMS.txt"]
+              assert z.read("001-diary.pdf") == b"%PDF-example"
           PY
       - run: brew install xcodegen
       - run: bash scripts/import_brand.sh

@@ -247,6 +247,20 @@ import Foundation
         precondition(SiteReceiptParser.parse("Total 20.00 EUR\nVAT 30.00").net == nil)
         precondition(SiteReceiptParser.parse("2026-12-16\n17.12.2026\nEUR GBP").date == nil)
         precondition(SiteReceiptParser.parse("2026-12-16\n17.12.2026\nEUR GBP").currency == nil)
-        print("Site models, backup, receipt and linked shift tests passed")
+        var bundleState=state
+        var bundleQuality=SiteQualityBook()
+        var draftHandover=SiteHandover(projectID:project.id); draftHandover.title="Draft"
+        var acceptedHandover=SiteHandover(projectID:project.id); acceptedHandover.title="Accepted"; acceptedHandover.decision = .accepted
+        let otherProject=UUID()
+        var foreignHandover=SiteHandover(projectID:otherProject); foreignHandover.decision = .accepted
+        bundleQuality.handovers=[draftHandover,acceptedHandover,foreignHandover]
+        bundleState.qualityBook=bundleQuality
+        let customerChoices=SiteBundlePolicy.choices(bundleState,project:project.id,internalArchive:false)
+        precondition(customerChoices.count==1 && customerChoices[0].recordID==acceptedHandover.id)
+        let internalChoices=SiteBundlePolicy.choices(bundleState,project:project.id,internalArchive:true)
+        precondition(internalChoices.contains{$0.kind == .diary})
+        precondition(internalChoices.contains{$0.recordID == draftHandover.id})
+        precondition(!internalChoices.contains{$0.recordID == foreignHandover.id})
+        print("Site models, backup, receipt, bundle and linked shift tests passed")
     }
 }
