@@ -5,14 +5,15 @@ import SwiftUI
 struct SiteModuleLabel: View {
     let title: String
     let module: Int
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         HStack(spacing:12) {
             SiteModuleArtwork(module:module)
-                .foregroundStyle(Color(red:35/255,green:101/255,blue:93/255))
+                .foregroundStyle(colorScheme == .dark ? Color(red: 167/255, green: 220/255, blue: 198/255) : Color(red: 35/255, green: 101/255, blue: 93/255))
                 .frame(width:28,height:28)
                 .accessibilityHidden(true)
             Text(title).foregroundStyle(.primary)
-        }.frame(minHeight:48,alignment:.leading)
+        }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
     }
 }
 struct SiteModuleArtwork: View {
