@@ -10,6 +10,7 @@ struct SiteTimeView: View {
     @State private var taskID: UUID?
     @State private var editing: SiteWorker?
     @State private var editingShift: SiteShift?
+    @State private var manualShift: SiteManualCrewEntry?
     @State private var stopping: SiteTimer?
     @State private var confirmGroup = false
     @State private var groupProject: UUID?
@@ -101,11 +102,9 @@ struct SiteTimeView: View {
                 Button { prepareXLSX() } label: { Label(exportTitle, systemImage: "tablecells") }
                     .disabled(!store.available || effectiveProject == nil || !book.shifts.contains(where: { $0.projectID == effectiveProject }))
                 Button(t(330)) {
-                    if let w = book.workers.first, let p = effectiveProject {
-                        let end = Date()
-                        editingShift = SiteShift(workerID: w.id, projectID: p, start: end.addingTimeInterval(-3600), end: end, hourlyRate: w.hourlyRate, currency: w.currency)
-                    }
-                }.disabled(book.workers.isEmpty || effectiveProject == nil || !store.available)
+                    if let project = effectiveProject { manualShift = SiteManualCrewEntry(project: project) }
+                }.disabled(effectiveProject == nil || !store.available)
+                    .accessibilityIdentifier("site.time.manualCrew")
                 ForEach(book.shifts.sorted { $0.start > $1.start }) { shift in
                     Button { editingShift = shift } label: {
                         VStack(alignment: .leading) {
@@ -124,6 +123,9 @@ struct SiteTimeView: View {
             }
             .sheet(item: $editing) { SiteWorkerEditor(worker: $0) }
             .sheet(item: $editingShift) { SiteShiftEditor(shift: $0) }
+            .sheet(item: $manualShift) { entry in
+                SiteManualCrewEditor(project: entry.project, currency: store.archive.profile.currency)
+            }
             .confirmationDialog("Finish worker shift?", isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } })) {
                 Button("Finish", role: .destructive) {
                     if let timer = stopping { store.update { try $0.editTime { try $0.stop(timer.id, clock: .now) } } }
@@ -161,6 +163,115 @@ struct SiteTimeView: View {
             exportDocument = SiteXLSXDocument(data: try SiteXLSX.make(rows: rows))
             exporting = true
         } catch { store.error = error.localizedDescription }
+    }
+}
+
+private struct SiteManualCrewEntry: Identifiable {
+    let id = UUID()
+    let project: UUID
+}
+
+private struct SiteManualCrewEditor: View {
+    @EnvironmentObject private var store: SiteStore
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("siteLanguage") private var language = "en"
+    @State private var selected: Set<UUID> = []
+    @State private var addNew = false
+    @State private var worker: SiteWorker
+    @State private var projectID: UUID
+    @State private var areaID: UUID?
+    @State private var taskID: UUID?
+    @State private var start: Date
+    @State private var end: Date
+    @State private var breakMinutes = 0
+    @State private var notes = ""
+
+    init(project: UUID, currency: String) {
+        let now = Date()
+        _projectID = State(initialValue: project)
+        _start = State(initialValue: now.addingTimeInterval(-3600))
+        _end = State(initialValue: now)
+        var draft = SiteWorker()
+        draft.currency = currency
+        _worker = State(initialValue: draft)
+    }
+
+    private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
+    private var workers: [SiteWorker] { store.archive.timeBook?.workers ?? [] }
+    private var projectIDs: Set<UUID> { Set(store.archive.projects.map(\.id)) }
+    private var choices: Set<UUID> { selected.intersection(workers.map(\.id)) }
+    private var duration: TimeInterval { end.timeIntervalSince(start) }
+    private var valid: Bool {
+        guard projectIDs.contains(projectID), duration.isFinite, duration > 0, duration <= 86_400,
+              Double(breakMinutes * 60) <= duration else { return false }
+        if addNew {
+            return !worker.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                SiteTimeBook.validRate(worker.hourlyRate) && SiteTimeBook.currencies.contains(worker.currency)
+        }
+        return !choices.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                roster
+                Section(t(46)) {
+                    Picker(t(6), selection: $projectID) {
+                        ForEach(store.archive.projects) { Text($0.name).tag($0.id) }
+                    }
+                    SiteShiftLinks(project: projectID, areaID: $areaID, taskID: $taskID)
+                    DatePicker(t(47), selection: $start)
+                    DatePicker(t(48), selection: $end)
+                    Stepper(t(49) + ": " + String(breakMinutes), value: $breakMinutes, in: 0...1440)
+                    TextField(t(21), text: $notes, axis: .vertical)
+                    Text(t(51) + ": " + SiteTimeBook.time(duration - Double(breakMinutes * 60)))
+                }
+            }
+            .navigationTitle(t(46))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(t(14), action: save).disabled(!valid || !store.available)
+                        .accessibilityIdentifier("site.time.manualCrew.save")
+                }
+            }
+        }
+    }
+
+    private var roster: some View {
+        Section(t(44)) {
+            ForEach(workers) { member in
+                Toggle(member.name, isOn: Binding(get: { selected.contains(member.id) }, set: {
+                    if $0 { selected.insert(member.id) } else { selected.remove(member.id) }
+                })).accessibilityIdentifier("site.time.manualCrew.worker." + member.id.uuidString)
+            }
+            Toggle(t(328), isOn: $addNew)
+                .accessibilityIdentifier("site.time.manualCrew.newWorker")
+            if addNew {
+                TextField(t(8), text: $worker.name)
+                    .accessibilityIdentifier("site.time.manualCrew.workerName")
+                TextField(t(54), text: $worker.employer)
+                TextField("Hourly rate", text: $worker.hourlyRate).keyboardType(.decimalPad)
+                Picker(t(107), selection: $worker.currency) {
+                    ForEach(SiteTimeBook.currencies, id: \.self) { Text($0).tag($0) }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard valid, store.available else { return }
+        var staged = worker
+        staged.name = staged.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        staged.employer = staged.employer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stagedWorker = addNew ? staged : nil
+        let ids = choices
+        let shift = SiteShift(workerID: staged.id, projectID: projectID, areaID: areaID, taskID: taskID,
+                              start: start, end: end, breakSeconds: Double(breakMinutes * 60), notes: notes)
+        if store.update({ archive in
+            let projects = Set(archive.projects.map(\.id))
+            try archive.editTime { try $0.addManualCrewShift(shift, workerIDs: ids, newWorker: stagedWorker, projects: projects) }
+        }) { dismiss() }
     }
 }
 
