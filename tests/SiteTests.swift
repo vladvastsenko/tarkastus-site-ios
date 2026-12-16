@@ -61,6 +61,38 @@ import Foundation
         precondition(book.timers.isEmpty && book.shifts[1].autoStopped && book.shifts[1].worked == 43200)
         try book.validate(projects: [project.id])
         // One clock-invalid worker must not block other workers' 12-hour cap.
+        // A retroactive shift can be saved for several workers at once without disturbing a running timer.
+        var crewBook = SiteTimeBook()
+        var lead = worker
+        lead.hourlyRate = "32"
+        lead.currency = "EUR"
+        var colleague = second
+        colleague.hourlyRate = "29.50"
+        colleague.currency = "USD"
+        var newcomer = SiteWorker()
+        newcomer.name = "New crew member"
+        newcomer.hourlyRate = "27.50"
+        crewBook.workers = [lead, colleague]
+        try crewBook.start([lead.id], project: project.id, clock: clock(7200))
+        let runningBefore = crewBook.timers
+        let draftCrew = SiteShift(workerID: lead.id, projectID: project.id, start: clock(0).wall,
+                                  end: clock(3600).wall, breakSeconds: 600, notes: "Shared break")
+        try crewBook.addManualCrewShift(draftCrew, workerIDs: [lead.id, colleague.id], newWorker: newcomer, projects: [project.id])
+        precondition(Set(crewBook.shifts.map(\.workerID)) == [lead.id, colleague.id, newcomer.id])
+        precondition(crewBook.shifts.allSatisfy { $0.worked == 3000 && $0.notes == "Shared break" })
+        precondition(crewBook.shifts.first { $0.workerID == colleague.id }?.hourlyRate == "29.50")
+        precondition(crewBook.shifts.first { $0.workerID == colleague.id }?.currency == "USD")
+        precondition(crewBook.timers == runningBefore)
+        let savedCrew = try JSONDecoder().decode(SiteTimeBook.self, from: JSONEncoder().encode(crewBook))
+        precondition(savedCrew == crewBook)
+        var neverSaved = SiteWorker()
+        neverSaved.name = "Do not persist on overlap"
+        let snapshot = crewBook
+        do {
+            try crewBook.addManualCrewShift(draftCrew, workerIDs: [lead.id], newWorker: neverSaved, projects: [project.id])
+            fatalError("Overlapping shift was accepted")
+        } catch { precondition(crewBook == snapshot) }
+
         var clockFixture = SiteTimeBook()
         clockFixture.workers = [worker, second]
         try clockFixture.start([worker.id, second.id], project: project.id, clock: clock(0))
