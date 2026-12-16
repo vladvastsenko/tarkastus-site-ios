@@ -81,6 +81,7 @@ enum SiteReportPDF {
         let data = renderer.pdfData { context in
             func begin() {
                 context.beginPage(); index += 1
+                UIColor.white.setFill(); UIRectFill(page)
                 let style: [NSAttributedString.Key:Any] = [.font:UIFont.boldSystemFont(ofSize:10),.foregroundColor:UIColor.darkGray]
                 (("Tarkastus Site · "+report.title) as NSString).draw(in:CGRect(x:36,y:22,width:page.width-72,height:24),withAttributes:style)
                 if layout.pageNumbers { ("\(index)/\(total)" as NSString).draw(at:CGPoint(x:36,y:page.height-28),withAttributes:style) }
@@ -125,6 +126,7 @@ enum SiteReportPDF {
                             let image = try SitePhotoMarkup.image(photo)
                             let pos=i-start
                             let box=CGRect(x:rect.minX+CGFloat(pos%columns)*cellW+5,y:rect.minY+32+CGFloat(pos/columns)*cellH+5,width:cellW-10,height:cellH-28)
+                            guard box.width > 0, box.height > 0, image.size.width > 0, image.size.height > 0 else { throw SiteDataError.invalid }
                             let scale=min(box.width/image.size.width,box.height/image.size.height)
                             let size=CGSize(width:image.size.width*scale,height:image.size.height*scale)
                             let output: UIImage
