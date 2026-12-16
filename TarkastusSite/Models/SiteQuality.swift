@@ -161,14 +161,28 @@ struct SiteQualityBook: Codable, Equatable {
         if let old = warranties.first(where: { $0.id == value.id }) {
             guard old.projectID == value.projectID else { throw SiteDataError.invalid }
             for before in old.events {
-                guard let after = value.events.first(where: { $0.id == before.id }),
-                      before.kind == after.kind, before.date == after.date,
+                guard let after = value.events.first(where: { $0.id == before.id }) else {
+                    // Android permits deleting open warranty events only.
+                    guard before.correction.closedDate.isEmpty else { throw SiteDataError.referenced }
+                    continue
+                }
+                guard before.kind == after.kind, before.date == after.date,
                       before.correction.closedDate.isEmpty || before == after else { throw SiteDataError.invalid }
             }
         }
         guard value.valid else { throw SiteDataError.invalid }
         SiteArchive.upsert(value, in: &warranties)
     }
+    mutating func removeHandover(_ id: UUID) throws {
+        guard let item = handovers.first(where: { $0.id == id }), item.decision == .draft else { throw SiteDataError.referenced }
+        handovers.removeAll { $0.id == id }
+    }
+
+    mutating func removeWarranty(_ id: UUID) throws {
+        guard let item = warranties.first(where: { $0.id == id }), !item.events.contains(where: { !$0.correction.closedDate.isEmpty }) else { throw SiteDataError.referenced }
+        warranties.removeAll { $0.id == id }
+    }
+
     func deadlines(_ day: String) -> [String] {
         let h = handovers.flatMap(\.defects).filter { $0.dueDate == day && $0.closedDate.isEmpty }.map(\.description)
         let w = warranties.flatMap(\.events).map(\.correction).filter { $0.dueDate == day && $0.closedDate.isEmpty }.map(\.description)
