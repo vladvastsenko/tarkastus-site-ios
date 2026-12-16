@@ -229,6 +229,14 @@ import Foundation
         try linkedBook.stop(linkedBook.timers[0].id,clock:clock(3600))
         precondition(linkedBook.shifts[0].areaID==building.id)
         do {try linkedBook.validateLinks(plan:SitePlan());fatalError("Missing linked area accepted")}catch{}
-        print("Site models, backup and linked shift tests passed")
+        let receipt = SiteReceiptParser.parse("16.12.2026\nYhteensä 125,50 EUR\nALV 25,50 EUR")
+        precondition(receipt.date == "2026-12-16" && receipt.gross == "125.5" && receipt.vat == "25.5" && receipt.net == "100" && receipt.currency == "EUR")
+        let ambiguousReceipt = SiteReceiptParser.parse("Total 10.00\nTotal 20.00\nVAT 2.00")
+        precondition(ambiguousReceipt.gross == nil && ambiguousReceipt.net == nil)
+        precondition(SiteReceiptParser.parse("Total 100\nVAT 25").net == nil)
+        precondition(SiteReceiptParser.parse("Total 20.00 EUR\nVAT 30.00").net == nil)
+        precondition(SiteReceiptParser.parse("2026-12-16\n17.12.2026\nEUR GBP").date == nil)
+        precondition(SiteReceiptParser.parse("2026-12-16\n17.12.2026\nEUR GBP").currency == nil)
+        print("Site models, backup, receipt and linked shift tests passed")
     }
 }

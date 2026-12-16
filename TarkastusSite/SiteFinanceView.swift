@@ -74,6 +74,8 @@ struct SiteFinanceEntryEditor: View {
     @State private var receiptText: String?
     @State private var receiptError: String?
     @State private var showReceipt = false
+    @State private var receiptSuggestion = SiteReceiptParser.Suggestion()
+    @State private var confirmReceipt = false
     private var scanTitle: String {
         let codes = ["en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl","pt","cs","ro","hu","el","sk","bg","hr","sl","uk","is"]
         let titles = ["Read receipt","Lue kuitti","Läs kvitto","Les kvittering","Læs kvittering","Loe kviitungit","Nolasīt čeku","Nuskaityti kvitą","Распознать чек","Lire le reçu","Leer recibo","Leggi ricevuta","Beleg lesen","Odczytaj paragon","Ler recibo","Načíst účtenku","Citește bonul","Nyugta beolvasása","Ανάγνωση απόδειξης","Načítať účtenku","Прочети касова бележка","Očitaj račun","Preberi račun","Розпізнати чек","Lesa kvittun"]
@@ -110,8 +112,23 @@ struct SiteFinanceEntryEditor: View {
             }.navigationTitle(t(135))
                 .sheet(isPresented: $showReceipt) {
                     NavigationStack {
-                        ScrollView {
-                            Text(receiptText ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
+                        Form {
+                            Section {
+                                if let date = receiptSuggestion.date { LabeledContent(t(13), value: date) }
+                                if let currency = receiptSuggestion.currency { LabeledContent(t(107), value: currency) }
+                                if let gross = receiptSuggestion.gross { LabeledContent(t(102), value: gross) }
+                                if let net = receiptSuggestion.net { LabeledContent(t(100), value: net) }
+                                if let vat = receiptSuggestion.vat { LabeledContent(t(101), value: vat) }
+                                Button(t(14)) { confirmReceipt = true }
+                                    .disabled(!canApplyReceipt || !store.available)
+                            }
+                            Section {
+                                Text(receiptText ?? "").textSelection(.enabled)
+                            }
+                        }
+                        .confirmationDialog(t(14) + "?", isPresented: $confirmReceipt) {
+                            Button(t(14)) { applyReceipt(); showReceipt = false }
+                            Button(t(15), role: .cancel) {}
                         }
                         .navigationTitle(scanTitle)
                         .toolbar {
@@ -133,6 +150,22 @@ struct SiteFinanceEntryEditor: View {
                 }
         }
     }
+    private var canApplyReceipt: Bool {
+        guard receiptSuggestion.currency == nil || receiptSuggestion.currency == entry.currency else { return false }
+        let amounts = receiptSuggestion.net.flatMap { SiteMoney.amount($0, currency: entry.currency) } != nil &&
+            receiptSuggestion.vat.flatMap { SiteMoney.amount($0, currency: entry.currency) } != nil
+        return receiptSuggestion.date != nil || amounts
+    }
+    private func applyReceipt() {
+        guard canApplyReceipt, store.available else { return }
+        if let date = receiptSuggestion.date { entry.date = date }
+        // Do not change the currency of an existing expense, or apply an isolated tax.
+        if let net = receiptSuggestion.net, let vat = receiptSuggestion.vat,
+           SiteMoney.amount(net, currency: entry.currency) != nil,
+           SiteMoney.amount(vat, currency: entry.currency) != nil {
+            entry.net = net; entry.vat = vat
+        }
+    }
     private func readReceipt(_ photo: SitePhoto) {
         readingReceipt = true
         receiptError = nil
@@ -151,6 +184,7 @@ struct SiteFinanceEntryEditor: View {
                 }.value
                 guard !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SiteDataError.invalid }
                 receiptText = result
+                receiptSuggestion = SiteReceiptParser.parse(result)
                 showReceipt = true
             } catch { receiptError = error.localizedDescription }
         }
