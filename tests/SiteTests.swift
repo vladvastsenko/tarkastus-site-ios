@@ -21,6 +21,25 @@ import Foundation
         precondition(!SiteDate.valid("2026-02-29") && SiteDate.valid("2028-02-29"))
         do { try state.removeClient(client.id); fatalError("Referenced client deleted") } catch {}
         do { try state.removeProject(project.id); fatalError("Referenced project deleted") } catch {}
+        // Check each newer project-linked module separately, without a diary
+        // masking a missing reference check in removeProject.
+        var linked = SiteArchive()
+        linked.clients = [client]
+        linked.projects = [project]
+        var quality = SiteQualityBook()
+        quality.meetings = [SiteMeeting(projectID: project.id)]
+        linked.qualityBook = quality
+        do { try linked.removeProject(project.id); fatalError("Project with meeting deleted") } catch SiteDataError.referenced {}
+        precondition(linked.projects.count == 1)
+        quality = SiteQualityBook()
+        quality.handovers = [SiteHandover(projectID: project.id)]
+        linked.qualityBook = quality
+        do { try linked.removeProject(project.id); fatalError("Project with handover deleted") } catch SiteDataError.referenced {}
+        precondition(linked.projects.count == 1)
+        linked.qualityBook = nil
+        try linked.removeProject(project.id)
+        precondition(linked.projects.isEmpty)
+
         try Data("invalid archive".utf8).write(to: file)
         do { _ = try SiteArchive.read(from: file); fatalError("Corruption ignored") } catch {}
         var book = SiteTimeBook()
