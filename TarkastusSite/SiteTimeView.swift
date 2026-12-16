@@ -12,6 +12,8 @@ struct SiteTimeView: View {
     @State private var editingShift: SiteShift?
     @State private var stopping: SiteTimer?
     @State private var confirmGroup = false
+    @State private var groupProject: UUID?
+    @State private var groupTimerIDs: Set<UUID> = []
     @State private var exportDocument: SiteXLSXDocument?
     @State private var exporting = false
     private var exportTitle: String {
@@ -21,6 +23,10 @@ struct SiteTimeView: View {
         return titles[codes.firstIndex(of: language) ?? 0]
     }
     private var book: SiteTimeBook { store.archive.timeBook ?? SiteTimeBook() }
+    private var selectableWorkers: Set<UUID> {
+        Set(book.workers.map(\.id)).subtracting(book.timers.map(\.workerID))
+    }
+    private var selectedAvailable: Set<UUID> { selected.intersection(selectableWorkers) }
     private var effectiveProject: UUID? { project ?? store.archive.activeProjectID ?? store.archive.projects.first?.id }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     private func name(_ id: UUID) -> String { book.workers.first(where: { $0.id == id })?.name ?? "—" }
@@ -55,9 +61,9 @@ struct SiteTimeView: View {
                 }
                 SiteShiftLinks(project: effectiveProject, areaID: $areaID, taskID: $taskID)
                 Button {
-                    if let id = effectiveProject, store.update({ try $0.editTime { try $0.start(selected, project: id, clock: .now, areaID: areaID, taskID: taskID) } }) { selected.removeAll() }
+                    if let id = effectiveProject, store.update({ try $0.editTime { try $0.start(selectedAvailable, project: id, clock: .now, areaID: areaID, taskID: taskID) } }) { selected.removeAll() }
                 } label: { Label("Start selected workers", systemImage: "play.fill") }
-                    .disabled(selected.isEmpty || effectiveProject == nil || !store.available)
+                    .disabled(selectedAvailable.isEmpty || effectiveProject == nil || !store.available)
             }
             Section("Active timers") {
                 ForEach(book.timers) { timer in
@@ -82,7 +88,12 @@ struct SiteTimeView: View {
                     }
                 }
                 if !book.timers.isEmpty {
-                    Button("Finish all on selected project", role: .destructive) { confirmGroup = true }.disabled(effectiveProject == nil)
+                    Button("Finish all on selected project", role: .destructive) {
+                        guard let project = effectiveProject else { return }
+                        groupProject = project
+                        groupTimerIDs = Set(book.timers.filter { $0.projectID == project }.map(\.id))
+                        confirmGroup = !groupTimerIDs.isEmpty
+                    }.disabled(effectiveProject == nil || !book.timers.contains { $0.projectID == effectiveProject })
                 }
                 Text("Timers stop at 12 hours. When iOS suspends the app, the final time is saved on the next launch or return.").font(.caption)
             }
@@ -106,6 +117,7 @@ struct SiteTimeView: View {
                 }
             }
         }.navigationTitle(t(43))
+            .onChange(of: selectableWorkers) { available in selected.formIntersection(available) }
             .fileExporter(isPresented: $exporting, document: exportDocument, contentType: SiteXLSXDocument.contentType, defaultFilename: "TarkastusSite_Time_" + SiteDate.key(Date())) { result in
                 if case .failure(let error) = result { store.error = error.localizedDescription }
                 exportDocument = nil
@@ -121,8 +133,10 @@ struct SiteTimeView: View {
             .confirmationDialog("Finish all active shifts for this project?", isPresented: $confirmGroup) {
                 Button("Finish", role: .destructive) {
                     let clock = SiteClock.now
-                    let ids = book.timers.filter { $0.projectID == effectiveProject }.map(\.id)
-                    store.update { try $0.editTime { b in for id in ids { try b.stop(id, clock: clock) } } }
+                    let ids = book.timers.filter { $0.projectID == groupProject && groupTimerIDs.contains($0.id) }.map(\.id)
+                    if !ids.isEmpty { store.update { try $0.editTime { b in for id in ids { try b.stop(id, clock: clock) } } } }
+                    groupProject = nil
+                    groupTimerIDs = []
                 }
             }
     }
