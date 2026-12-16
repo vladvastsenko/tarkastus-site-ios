@@ -10,6 +10,23 @@ private struct DrivePage: Decodable {
     let files: [DriveItem]
     let nextPageToken: String?
 }
+// Fail closed if Drive repeats a continuation token or a listing is unreasonably large.
+// Never return a partial listing to a caller that may publish a new file.
+struct DriveListingGuard {
+    private var seen = Set<String>()
+    private var count = 0
+
+    mutating func accept(_ next: String?) throws {
+        count += 1
+        guard count <= 100 else { throw DriveError.invalidResponse }
+        if let next {
+            guard !next.isEmpty, count < 100, seen.insert(next).inserted else {
+                throw DriveError.invalidResponse
+            }
+        }
+    }
+}
+
 enum DriveError: LocalizedError {
     case invalidResponse, http(Int), ambiguousName, invalidName
     var errorDescription: String? {
@@ -44,7 +61,9 @@ struct DriveClient {
     func children(of parent: String) async throws -> [DriveItem] {
         var items: [DriveItem] = []
         var token: String?
+        var listing = DriveListingGuard()
         repeat {
+            try Task.checkCancellation()
             var query = [URLQueryItem(name: "q", value: "'\(escaped(parent))' in parents and trashed = false"),
                          URLQueryItem(name: "fields", value: "nextPageToken,files(id,name,mimeType,md5Checksum)"),
                          URLQueryItem(name: "pageSize", value: "1000"),
@@ -52,6 +71,7 @@ struct DriveClient {
                          URLQueryItem(name: "includeItemsFromAllDrives", value: "true")]
             if let token { query.append(URLQueryItem(name: "pageToken", value: token)) }
             let page = try JSONDecoder().decode(DrivePage.self, from: await request(base + "/files", query: query))
+            try listing.accept(page.nextPageToken)
             items += page.files
             token = page.nextPageToken
         } while token != nil
@@ -88,7 +108,9 @@ struct DriveClient {
     func sharedFolders() async throws -> [DriveItem] {
         var items: [DriveItem] = []
         var token: String?
+        var listing = DriveListingGuard()
         repeat {
+            try Task.checkCancellation()
             var query = [URLQueryItem(name: "q", value: "sharedWithMe and trashed = false and mimeType = 'application/vnd.google-apps.folder'"),
                          URLQueryItem(name: "fields", value: "nextPageToken,files(id,name,mimeType,md5Checksum)"),
                          URLQueryItem(name: "pageSize", value: "1000"),
@@ -96,6 +118,7 @@ struct DriveClient {
                          URLQueryItem(name: "includeItemsFromAllDrives", value: "true")]
             if let token { query.append(.init(name: "pageToken", value: token)) }
             let page = try JSONDecoder().decode(DrivePage.self, from: await request(base + "/files", query: query))
+            try listing.accept(page.nextPageToken)
             items += page.files
             token = page.nextPageToken
         } while token != nil
@@ -186,7 +209,9 @@ struct DriveClient {
         var request=URLRequest(url:url)
         request.setValue("Bearer "+accessToken,forHTTPHeaderField:"Authorization")
         let (file,response)=try await URLSession.shared.download(for:request)
-        guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else { throw DriveError.invalidResponse }
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard let http=response as? HTTPURLResponse else { throw DriveError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw DriveError.http(http.statusCode) }
         return try SiteDocumentStore.checkedData(file,max:SiteDocument.maxBytes)
     }
     func ensureFolder(name: String, parent: String) async throws -> String {
