@@ -86,6 +86,7 @@ struct SiteHandoverEditor: View {
     @State var value: SiteHandover
     @State private var confirming = false
     @State private var deleting: UUID?
+    @State private var deletingHandover = false
     private var old: SiteHandover? { store.archive.qualityBook?.handovers.first { $0.id == value.id } }
     private var locked: Bool { old.map { $0.decision != .draft } ?? false }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
@@ -120,11 +121,16 @@ struct SiteHandoverEditor: View {
                     }
                     Text(t(217)).font(.caption)
                 }
+                if old != nil && !locked { Button(t(35), role: .destructive) { deletingHandover = true } }
             }.navigationTitle(t(209))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button(t(14)) { if value.decision != .draft && !locked { confirming = true } else { save() } } }
                 }
+                .confirmationDialog(t(35) + "?", isPresented: $deletingHandover) {
+                    Button(t(35), role: .destructive) { if store.update({ try $0.editQuality { try $0.removeHandover(value.id) } }) { dismiss() } }
+                    Button(t(15), role: .cancel) {}
+                } message: { Text(value.title) }
                 .confirmationDialog(t(217), isPresented: $confirming) { Button(t(14)) { save() } }
                 .confirmationDialog(t(35) + "?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                     Button(t(35), role: .destructive) { if let id = deleting { value.defects.removeAll { $0.id == id } }; deleting = nil }
@@ -141,6 +147,8 @@ struct SiteWarrantyEditor: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("siteLanguage") private var language = "en"
     @State var value: SiteWarranty
+    @State private var deletingEvent: UUID?
+    @State private var deletingWarranty = false
     private var old: SiteWarranty? { store.archive.qualityBook?.warranties.first { $0.id == value.id } }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
@@ -162,10 +170,23 @@ struct SiteWarrantyEditor: View {
                             TextField(t(13), text: $event.date)
                         }.disabled(previous != nil)
                         SiteCorrectionFields(value: $event.correction, closedLocked: previous?.correction.closedDate.isEmpty == false)
+                        if previous?.correction.closedDate.isEmpty != false { Button(t(35), role: .destructive) { deletingEvent = event.id } }
                     }
                 }
                 Button(t(220)) { value.events.append(SiteWarrantyEvent()) }
+                if let old, !old.events.contains(where: { !$0.correction.closedDate.isEmpty }) { Button(t(35), role: .destructive) { deletingWarranty = true } }
             }.navigationTitle(t(219))
+                .confirmationDialog(t(35) + "?", isPresented: $deletingWarranty) {
+                    Button(t(35), role: .destructive) { if store.update({ try $0.editQuality { try $0.removeWarranty(value.id) } }) { dismiss() } }
+                    Button(t(15), role: .cancel) {}
+                } message: { Text(value.title) }
+                .confirmationDialog(t(35) + "?", isPresented: Binding(get: { deletingEvent != nil }, set: { if !$0 { deletingEvent = nil } })) {
+                    Button(t(35), role: .destructive) {
+                        if let id = deletingEvent, old?.events.first(where: { $0.id == id })?.correction.closedDate.isEmpty != false { value.events.removeAll { $0.id == id } }
+                        deletingEvent = nil
+                    }
+                    Button(t(15), role: .cancel) { deletingEvent = nil }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(t(15)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button(t(14)) { if store.update({ try $0.editQuality { try $0.saveWarranty(value) } }) { dismiss() } }.disabled(!value.valid) }
@@ -178,13 +199,23 @@ struct SiteTemplateEditor: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("siteLanguage") private var language = "en"
     @State var value: SiteChecklistTemplate
+    @State private var deleting = false
     var body: some View {
         NavigationStack {
             Form {
                 TextField(SiteLabels.text(8, language), text: $value.title)
                 Text(SiteLabels.text(379, language))
                 TextEditor(text: $value.raw).frame(minHeight: 180)
+                if store.archive.qualityBook?.templates.contains(where: { $0.id == value.id }) == true {
+                    Button(SiteLabels.text(35, language), role: .destructive) { deleting = true }
+                }
             }.navigationTitle(SiteLabels.text(378, language))
+                .confirmationDialog(SiteLabels.text(35, language) + "?", isPresented: $deleting) {
+                    Button(SiteLabels.text(35, language), role: .destructive) {
+                        if store.update({ $0.editQuality { $0.templates.removeAll { $0.id == value.id } } }) { dismiss() }
+                    }
+                    Button(SiteLabels.text(15, language), role: .cancel) {}
+                } message: { Text(value.title) }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(SiteLabels.text(15, language)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button(SiteLabels.text(14, language)) { if store.update({ $0.editQuality { SiteArchive.upsert(value, in: &$0.templates) } }) { dismiss() } }.disabled(!value.valid) }
@@ -197,13 +228,23 @@ struct SiteChecklistEditor: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("siteLanguage") private var language = "en"
     @State var value: SiteChecklist
+    @State private var deleting = false
     var body: some View {
         NavigationStack {
             Form {
                 TextField(SiteLabels.text(13, language), text: $value.date)
                 ForEach(value.items.indices, id: \.self) { i in Toggle(value.items[i], isOn: $value.checks[i]) }
                 TextField(SiteLabels.text(21, language), text: $value.notes, axis: .vertical)
+                if store.archive.qualityBook?.checklists.contains(where: { $0.id == value.id }) == true {
+                    Button(SiteLabels.text(35, language), role: .destructive) { deleting = true }
+                }
             }.navigationTitle(value.title)
+                .confirmationDialog(SiteLabels.text(35, language) + "?", isPresented: $deleting) {
+                    Button(SiteLabels.text(35, language), role: .destructive) {
+                        if store.update({ $0.editQuality { $0.checklists.removeAll { $0.id == value.id } } }) { dismiss() }
+                    }
+                    Button(SiteLabels.text(15, language), role: .cancel) {}
+                } message: { Text(value.title) }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(SiteLabels.text(15, language)) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button(SiteLabels.text(14, language)) { if store.update({ $0.editQuality { SiteArchive.upsert(value, in: &$0.checklists) } }) { dismiss() } }.disabled(!value.valid) }
