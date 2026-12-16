@@ -68,6 +68,7 @@ import GoogleSignIn
                             } label: {
                                 Text(SiteLabels.text(152, language)).frame(maxWidth: .infinity).padding(.vertical, 8)
                             }.buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("onboarding-continue")
                         }
                     }
                 } else if greeting {
@@ -198,7 +199,7 @@ struct SiteHome: View {
                 }
             }
             Section(t(275)) {
-                NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }
+                NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }.accessibilityIdentifier("home-clients")
                 NavigationLink { SiteProjectsView() } label: { SiteModuleLabel(title: t(2), module: 1) }
                 NavigationLink { SiteDiaryList() } label: { SiteModuleLabel(title: t(3), module: 2) }
                 NavigationLink { SiteTimeView() } label: { SiteModuleLabel(title: t(43), module: 4) }
