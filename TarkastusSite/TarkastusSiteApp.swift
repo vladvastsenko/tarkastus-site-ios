@@ -162,43 +162,57 @@ struct SiteHome: View {
     @EnvironmentObject private var network: SiteNetwork
     @EnvironmentObject private var ads: SiteAds
     @AppStorage("siteLanguage") private var language = "en"
+    @Environment(\.colorScheme) private var colorScheme
+    private var homeCanvas: Color {
+        colorScheme == .dark ? Color(uiColor: .systemGroupedBackground) : Color(red: 240/255, green: 247/255, blue: 241/255)
+    }
     private func t(_ k: Int) -> String { SiteLabels.text(k, language) }
     var body: some View {
-        List {
-            Section {
-                NavigationLink { SitePremiumView() } label: { Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown") }
-                if !premium.hasPremium && network.status != .online {
-                    Label(language == "ru" ? "Без интернета: только просмотр. Premium — работа офлайн." : language == "fi" ? "Ilman verkkoa: vain katselu. Premium toimii offline." : "Offline: read only. Premium supports offline work.", systemImage: "wifi.slash").font(.caption)
+        // UIKit collection layout asserted while self-sizing the Home calendar row
+        // after onboarding on iOS 26. The dashboard has bounded sections and
+        // does not need List's collection-cell invalidation path.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                SiteHomePanel {
+                    NavigationLink { SitePremiumView() } label: { Label(premium.hasPremium ? "Premium" : "Free", systemImage: premium.hasPremium ? "crown.fill" : "crown") }
+                    if !premium.hasPremium && network.status != .online {
+                        Label(language == "ru" ? "Без интернета: только просмотр. Premium — работа офлайн." : language == "fi" ? "Ilman verkkoa: vain katselu. Premium toimii offline." : "Offline: read only. Premium supports offline work.", systemImage: "wifi.slash").font(.caption)
+                    }
+                }
+                SiteHomePanel { SiteMonthCalendar() }
+                SiteHomePanel(title: t(273)) {
+                    LabeledContent(t(26), value: String(store.archive.timeBook?.workersOnSite(day: SiteDate.key(Date())) ?? 0))
+                    Picker(t(273), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
+                        store.update { $0.activeProjectID = id }
+                    })) {
+                        Text("—").tag(UUID?.none)
+                        ForEach(store.archive.projects) { Text($0.name).tag(Optional($0.id)) }
+                    }.disabled(!store.available)
+                    if let project = store.archive.activeProjectID ?? store.archive.projects.first?.id {
+                        NavigationLink { SiteProjectMetricsView(projectID:project) } label: { SiteModuleLabel(title:t(274),module:8) }
+                    }
+                }
+                SiteHomePanel(title: t(275)) {
+                    NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }.accessibilityIdentifier("home-clients")
+                    NavigationLink { SiteProjectsView() } label: { SiteModuleLabel(title: t(2), module: 1) }
+                    NavigationLink { SiteDiaryList() } label: { SiteModuleLabel(title: t(3), module: 2) }
+                    NavigationLink { SiteTimeView() } label: { SiteModuleLabel(title: t(43), module: 4) }
+                    NavigationLink { SitePlanningView() } label: { SiteModuleLabel(title: t(64), module: 5) }
+                    NavigationLink { SiteFinanceView() } label: { SiteModuleLabel(title: t(129), module: 8) }
+                    NavigationLink { SiteProcurementView() } label: { SiteModuleLabel(title: t(191), module: 10) }
+                    NavigationLink { SiteSafetyView(defectsOnly: false) } label: { SiteModuleLabel(title: t(154), module: 9) }
+                    NavigationLink { SiteSafetyView(defectsOnly: true) } label: { SiteModuleLabel(title: t(390), module: 17) }
+                    NavigationLink { SiteQualityView() } label: { SiteModuleLabel(title: t(208) + " / " + t(376), module: 15) }
+                    NavigationLink { SiteDocumentsView() } label: { SiteModuleLabel(title: t(255), module: 13) }
+                    NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
                 }
             }
-            Section { SiteMonthCalendar() }
-            Section(t(273)) {
-                LabeledContent(t(26), value: String(store.archive.timeBook?.workersOnSite(day: SiteDate.key(Date())) ?? 0))
-                Picker(t(273), selection: Binding(get: { store.archive.activeProjectID }, set: { id in
-                    store.update { $0.activeProjectID = id }
-                })) {
-                    Text("—").tag(UUID?.none)
-                    ForEach(store.archive.projects) { Text($0.name).tag(Optional($0.id)) }
-                }.disabled(!store.available)
-                if let project = store.archive.activeProjectID ?? store.archive.projects.first?.id {
-                    NavigationLink { SiteProjectMetricsView(projectID:project) } label: { SiteModuleLabel(title:t(274),module:8) }
-                }
-            }
-            Section(t(275)) {
-                NavigationLink { SiteClientsView() } label: { SiteModuleLabel(title: t(1), module: 0) }.accessibilityIdentifier("home-clients")
-                NavigationLink { SiteProjectsView() } label: { SiteModuleLabel(title: t(2), module: 1) }
-                NavigationLink { SiteDiaryList() } label: { SiteModuleLabel(title: t(3), module: 2) }
-                NavigationLink { SiteTimeView() } label: { SiteModuleLabel(title: t(43), module: 4) }
-                NavigationLink { SitePlanningView() } label: { SiteModuleLabel(title: t(64), module: 5) }
-                NavigationLink { SiteFinanceView() } label: { SiteModuleLabel(title: t(129), module: 8) }
-                NavigationLink { SiteProcurementView() } label: { SiteModuleLabel(title: t(191), module: 10) }
-                NavigationLink { SiteSafetyView(defectsOnly: false) } label: { SiteModuleLabel(title: t(154), module: 9) }
-                NavigationLink { SiteSafetyView(defectsOnly: true) } label: { SiteModuleLabel(title: t(390), module: 17) }
-                NavigationLink { SiteQualityView() } label: { SiteModuleLabel(title: t(208) + " / " + t(376), module: 15) }
-                NavigationLink { SiteDocumentsView() } label: { SiteModuleLabel(title: t(255), module: 13) }
-                NavigationLink { SiteDriveView() } label: { Label("Google Drive", systemImage: "externaldrive") }
-            }
+            .padding(12)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
+        .background(homeCanvas.ignoresSafeArea())
+        .tint(colorScheme == .dark ? Color(red: 167/255, green: 220/255, blue: 198/255) : Color(red: 35/255, green: 101/255, blue: 93/255))
         .safeAreaInset(edge: .bottom) {
             if SiteAds.allowed(premium, network) && ads.ready { SiteTestBanner().frame(width: 320, height: 50) }
         }
@@ -211,6 +225,37 @@ struct SiteHome: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 NavigationLink { SiteSettingsView(profile: store.archive.profile) } label: { Image(systemName: "gearshape") }
             }
+        }
+    }
+}
+
+private struct SiteHomePanel<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String?
+    @ViewBuilder let content: () -> Content
+
+    init(title: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
+            in: RoundedRectangle(cornerRadius: 12)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(colorScheme == .dark ? Color(uiColor: .separator) : Color(red: 216/255, green: 225/255, blue: 221/255), lineWidth: 1)
+                .allowsHitTesting(false)
         }
     }
 }
