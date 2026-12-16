@@ -12,9 +12,16 @@ final class PDFStabilityTests: XCTestCase {
         diary.weather=" "
         // Alphabetic tokens avoid PDFKit's reordering of punctuation fragments.
         // Every line has its own token so lost middle pages also fail the test.
-        let alphabet=Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        let tokens=(0..<180).map { "OBSERVATION"+String(alphabet[$0/26])+String(alphabet[$0%26])+"ZEBRA" }
-        diary.workPerformed=tokens.map{$0+" checked observation"}.joined(separator:"\n")+"\nENDZEBRA"
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        var tokens: [String] = []
+        for index in 0..<180 {
+            let first = String(alphabet[index / 26])
+            let second = String(alphabet[index % 26])
+            let token = "OBSERVATION" + first + second + "ZEBRA"
+            tokens.append(token)
+        }
+        let observations = tokens.map { $0 + " checked observation" }.joined(separator: "\n") + "\nENDZEBRA"
+        diary.workPerformed = observations
         archive.clients=[client];archive.projects=[project];archive.diary=[diary]
         let report=try SiteReportBuilder.build(.diary,archive:archive,projectID:project.id,language:"ru",currency:"EUR"){SiteLabels.text($0,"ru")}
         let bytes=try SiteReportPDF.render(report,a3:false,photoCount:4,language:"ru")
