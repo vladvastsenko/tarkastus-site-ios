@@ -20,7 +20,7 @@ struct SiteMonthCalendar: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(SiteLabels.text(345, language)).font(.headline)
+            Text(SiteLabels.text(346, language)).font(.headline)
             todayAgenda
             HStack {
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless)
@@ -72,7 +72,7 @@ struct SiteMonthCalendar: View {
         let events = store.archive.events(on: SiteDate.key(Date()))
         if !events.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(SiteLabels.text(56, language)).font(.subheadline.bold())
+                Text(SiteLabels.text(57, language)).font(.subheadline.bold())
                     .accessibilityAddTraits(.isHeader)
                 ForEach(events) { event in
                     Button { editing = event } label: {
