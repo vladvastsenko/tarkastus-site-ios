@@ -1,0 +1,65 @@
+name: Site unsigned device candidate
+on:
+  push:
+    branches: [qa/site-unsigned-device-dec17]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Confirm exact tested product base
+        run: |
+          test "$(git rev-parse HEAD^)" = "8f68418811af7968385f42e9d8a6c58bfa680fe9"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/site-device-qa-dec17.yml"
+      - run: brew install xcodegen
+      - run: bash scripts/import_brand.sh
+      - run: xcodegen generate
+      - name: Compile physical iPhone and iPad build (unsigned)
+        run: xcodebuild -project TarkastusSite.xcodeproj -scheme TarkastusSite -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath device-build build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app=device-build/Build/Products/Debug-iphoneos/TarkastusSite.app
+          test -d "$app"
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "fi.vladi.tarkastussite"
+          assert "iPhoneOS" in info["CFBundleSupportedPlatforms"]
+          assert set(info["UIDeviceFamily"]) == {1, 2}, "Missing iPhone or iPad support"
+          assert (app / info["CFBundleExecutable"]).is_file()
+          assert not (app / "GoogleService-Info.plist").exists()
+          privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+          reasons = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
+                     for item in privacy["NSPrivacyAccessedAPITypes"]}
+          assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == {"CA92.1"}
+          assert reasons["NSPrivacyAccessedAPICategoryFileTimestamp"] == {"C617.1", "3B52.1"}
+          assert reasons["NSPrivacyAccessedAPICategorySystemBootTime"] == {"35F9.1"}
+          PY
+          mkdir -p package/Payload dist
+          ditto "$app" package/Payload/TarkastusSite.app
+          (cd package && zip -qry ../dist/TarkastusSite-unsigned.ipa Payload)
+          unzip -tq dist/TarkastusSite-unsigned.ipa
+          test ! -e "$app/_CodeSignature"
+          test ! -e "$app/embedded.mobileprovision"
+          xcrun lipo -verify_arch arm64 "$app/TarkastusSite"
+          xcrun vtool -show-build "$app/TarkastusSite" | grep -Eq 'platform[[:space:]]+IOS[[:space:]]*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TarkastusSite-unsigned-8f68418
+          path: dist/TarkastusSite-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+          shasum -a 256 dist/TarkastusSite-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TarkastusSite-unsigned
+          path: dist/TarkastusSite-unsigned.ipa
+          retention-days: 14
