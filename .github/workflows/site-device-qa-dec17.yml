@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Confirm exact tested product base
         run: |
-          test "$(git rev-parse HEAD^)" = "8f68418811af7968385f42e9d8a6c58bfa680fe9"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/site-device-qa-dec17.yml"
+          git merge-base --is-ancestor "8f68418811af7968385f42e9d8a6c58bfa680fe9" HEAD
+          test "$(git diff --name-only "8f68418811af7968385f42e9d8a6c58bfa680fe9" HEAD)" = ".github/workflows/site-device-qa-dec17.yml"
       - run: brew install xcodegen
       - run: bash scripts/import_brand.sh
       - run: xcodegen generate
@@ -48,7 +48,7 @@ jobs:
           unzip -tq dist/TarkastusSite-unsigned.ipa
           test ! -e "$app/_CodeSignature"
           test ! -e "$app/embedded.mobileprovision"
-          xcrun lipo -verify_arch arm64 "$app/TarkastusSite"
+          xcrun lipo "$app/TarkastusSite" -verify_arch arm64
           xcrun vtool -show-build "$app/TarkastusSite" | grep -Eq 'platform[[:space:]]+IOS[[:space:]]*$'
           shasum -a 256 dist/TarkastusSite-unsigned.ipa
       - uses: actions/upload-artifact@v4
