@@ -317,6 +317,13 @@ struct SiteSettingsView: View {
             if premium.hasPremium {
                 NavigationLink("Google Drive") { SiteDriveView() }.accessibilityIdentifier("settings-drive")
             }
+            Link(destination: URL(string: "https://vladi.fi/")!) {
+                Text(verbatim: "VLADI Mobile Tools & Vision · vladi.fi")
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityIdentifier("settings-vladi-website")
         }.navigationTitle(t(4))
             .toolbar { Button(t(14)) { if store.update({ $0.profile = profile }) { dismiss() } }.disabled(!store.available) }
     }

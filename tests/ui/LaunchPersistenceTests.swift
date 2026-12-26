@@ -54,7 +54,23 @@ final class LaunchPersistenceTests: XCTestCase {
         XCTAssertTrue(backup.isEnabled)
     }
 
-    func testLaunchAndRestoreSavedRecord() throws {
+    func testBrandFooterIsVisibleInFreeAndPremiumSettings() throws {
+        for premium in ["NO", "YES"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-siteLanguage", "en", "-siteTestPremium", premium]
+            app.launch()
+            try ready(app)
+            try open("home-settings", in: app)
+            let footer = app.descendants(matching: .any)["settings-vladi-website"].firstMatch
+            try reveal(footer, in: app)
+            XCTAssertTrue(footer.isEnabled)
+            XCTAssertEqual(footer.label, "VLADI Mobile Tools & Vision · vladi.fi")
+            // No external Safari or network interaction in this regression test.
+            app.terminate()
+        }
+    }
+
+
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-siteLanguage", "en"]
         app.launch()
