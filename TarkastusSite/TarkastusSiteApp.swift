@@ -221,7 +221,7 @@ struct SiteHome: View {
         }
         .navigationTitle(t(271))
         .toolbar {
-            ToolbarItem(placement: .principal) { Image("SiteHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tarkastus Site") }
+            ToolbarItem(placement: .principal) { Image("SiteHeaderIcon").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityLabel("Tout Site") }
             ToolbarItem(placement: .navigationBarTrailing) {
                 NavigationLink { SiteSettingsView(profile: store.archive.profile) } label: { Image(systemName: "gearshape") }
             }

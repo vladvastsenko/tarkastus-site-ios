@@ -1,4 +1,4 @@
-# Tarkastus Site for iOS
+# Tout Site for iOS
 
 Native SwiftUI migration for iPhone and iPad (iOS 16+). Independent bundle `fi.vladi.tarkastussite`.
 

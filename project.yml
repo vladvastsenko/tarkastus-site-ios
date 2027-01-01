@@ -30,7 +30,7 @@ targets:
         GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
         NSFaceIDUsageDescription: Unlock construction records.
         NSCameraUsageDescription: Photograph construction work and document observations.
-        CFBundleDisplayName: Tarkastus Site
+        CFBundleDisplayName: Tout Site
         UILaunchScreen: {}
     settings:
       base:
@@ -39,7 +39,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SITE_GOOGLE_CLIENT_ID: not-configured
         SITE_GOOGLE_REVERSED_CLIENT_ID: fi.vladi.tarkastussite.oauth-not-configured
-        INFOPLIST_KEY_CFBundleDisplayName: Tarkastus Site
+        INFOPLIST_KEY_CFBundleDisplayName: Tout Site
         INFOPLIST_KEY_NSCameraUsageDescription: Photograph construction work and document observations.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
